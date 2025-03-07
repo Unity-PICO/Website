@@ -1,0 +1,457 @@
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { Button, message, Row, Col, Progress, Card, Typography, Space } from 'antd';
+import { SoundOutlined, LeftOutlined, RightOutlined, CloseCircleOutlined } from '@ant-design/icons';
+import supabase from '../supabaseClient';
+
+const { Title, Text } = Typography;
+
+type UserProgress = {
+  id: number;
+  user_id: string;
+  word_id: number;
+  attempts: number;
+  correct: boolean;
+  last_practiced: string;
+};
+
+type Session = {
+  user_id: string;
+  words: string[];
+  results: boolean[];
+  start_time: string;
+  end_time: string;
+};
+
+type Word = {
+  id: number;
+  word: string;
+  phonetic: string;
+  definition: string;
+  examples: string;
+  list_id: number;
+};
+
+const WordSpelling: React.FC = () => {
+  const [wordCount] = useState(5);
+  const [currentWordIndex, setCurrentWordIndex] = useState(0);
+  const [words, setWords] = useState<Word[]>([]);
+  const [inputLetters, setInputLetters] = useState<string[]>([]);
+  const [result, setResult] = useState<'correct' | 'wrong' | null>(null);
+  const [sessionResults, setSessionResults] = useState<boolean[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const sessionResultsRef = useRef<boolean[]>([]);
+  const [startTime, setStartTime] = useState<Date | null>(null);
+  const synthRef = useRef<SpeechSynthesis | null>(null);
+
+  // 获取单词列表
+  useEffect(() => {
+    const fetchWords = async () => {
+      setIsLoading(true);
+      try {
+        const { data, error } = await supabase
+          .from('words')
+          .select('id, word, phonetic, definition, examples')
+          .order('id', { ascending: true })
+          .limit(wordCount);
+
+        if (error) throw error;
+
+        setWords(data);
+        setStartTime(new Date());
+        if (data.length > 0) speakWord(data[0].word);
+      } catch (error) {
+        console.error('Error fetching words:', error);
+        message.error('获取单词失败，请稍后重试');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchWords();
+  }, [wordCount]);
+
+  // 语音合成配置
+  useEffect(() => {
+    synthRef.current = window.speechSynthesis;
+    return () => synthRef.current?.cancel();
+  }, []);
+
+  // 键盘事件监听
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (isLoading || result) return;
+
+      const key = e.key.toLowerCase();
+      // 字母输入
+      if (/^[a-z]$/.test(key)) {
+        setInputLetters(prev => [...prev, key.toUpperCase()]);
+      }
+      // 退格删除
+      if (key === 'backspace') {
+        setInputLetters(prev => prev.slice(0, -1));
+      }
+      // 提交答案
+      if (key === 'enter' && inputLetters.length > 0) {
+        handleSubmit();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [inputLetters, result, isLoading]);
+
+  // 播放单词发音
+  const speakWord = useCallback((word: string) => {
+    const synth = synthRef.current;
+    if (!synth) return;
+
+    synth.cancel();
+    const utterance = new SpeechSynthesisUtterance(word);
+    utterance.rate = 0.85;
+    utterance.pitch = 1.1;
+    synth.speak(utterance);
+  }, []);
+
+  // 更新用户进度
+  const updateUserProgress = async (userId: string, wordId: number, isCorrect: boolean) => {
+    try {
+      const { data: existingProgress, error } = await supabase
+        .from('user_progress')
+        .select('*')
+        .eq('user_id', userId)
+        .eq('word_id', wordId);
+
+      if (error) throw error;
+
+      const updateData = {
+        attempts: (existingProgress[0]?.attempts || 0) + 1,
+        correct: isCorrect,
+        last_practiced: new Date().toISOString()
+      };
+
+      if (existingProgress.length === 0) {
+        await supabase
+          .from('user_progress')
+          .insert([{ user_id: userId, word_id: wordId, ...updateData }]);
+      } else {
+        await supabase
+          .from('user_progress')
+          .update(updateData)
+          .eq('id', existingProgress[0].id);
+      }
+    } catch (error) {
+      console.error('Error updating progress:', error);
+      message.error('更新学习进度失败');
+    }
+  };
+
+  // 提交答案处理
+  const handleSubmit = async () => {
+    if (isLoading || !words[currentWordIndex]) return;
+
+    const currentWord = words[currentWordIndex];
+    const userInput = inputLetters.join('').toLowerCase();
+    const isCorrect = userInput === currentWord.word;
+
+    setResult(isCorrect ? 'correct' : 'wrong');
+    sessionResultsRef.current = [...sessionResults, isCorrect];
+    setSessionResults(sessionResultsRef.current);
+
+    try {
+      const { data: { user }, error } = await supabase.auth.getUser();
+      if (error) throw error;
+
+      if (user) {
+        await updateUserProgress(user.id, currentWord.id, isCorrect);
+      }
+    } catch (error) {
+      console.error('User error:', error);
+      message.error('用户验证失败');
+    }
+
+    // 自动进入下一个单词或结束
+    if (currentWordIndex < words.length - 1) {
+      setTimeout(() => {
+        goToWord(currentWordIndex + 1);
+        setInputLetters([]);
+        setResult(null);
+      }, 2000);
+    } else {
+      completeSession();
+    }
+  };
+
+  // 跳转到指定单词
+  const goToWord = (index: number) => {
+    setCurrentWordIndex(index);
+    speakWord(words[index].word);
+  };
+
+  // 完成整个练习
+  const completeSession = async () => {
+    if (!startTime) return;
+
+    try {
+      const { data: { user }, error } = await supabase.auth.getUser();
+      if (error) throw error;
+
+      const sessionData: Session = {
+        user_id: user?.id || 'anonymous',
+        words: words.map(w => w.word),
+        results: sessionResultsRef.current,
+        start_time: startTime.toISOString(),
+        end_time: new Date().toISOString()
+      };
+
+      const { error: insertError } = await supabase
+        .from('sessions')
+        .insert([sessionData]);
+
+      if (insertError) throw insertError;
+
+      message.success('练习完成！');
+    } catch (error) {
+      console.error('Session error:', error);
+      message.error('保存练习记录失败');
+    }
+  };
+
+  // 跳过当前单词
+  const handleSkip = async () => {
+    if (isLoading) return;
+
+    const currentWord = words[currentWordIndex];
+    try {
+      const { data: { user }, error } = await supabase.auth.getUser();
+      if (error) throw error;
+
+      if (user) {
+        await updateUserProgress(user.id, currentWord.id, false);
+      }
+
+      sessionResultsRef.current = [...sessionResults, false];
+      setSessionResults(sessionResultsRef.current);
+
+      if (currentWordIndex < words.length - 1) {
+        goToWord(currentWordIndex + 1);
+      } else {
+        completeSession();
+      }
+    } catch (error) {
+      console.error('Skip error:', error);
+    } finally {
+      setInputLetters([]);
+      setResult(null);
+    }
+  };
+
+  // 渲染输入字母
+  const renderInputLetters = () => {
+    if (!words[currentWordIndex]) return null;
+
+    const targetWord = words[currentWordIndex].word.toUpperCase();
+    return inputLetters.map((letter, index) => {
+      const isCorrect = letter === targetWord[index];
+      const showResult = result !== null;
+
+      return (
+        <div
+          key={index}
+          style={{
+            fontSize: 48,
+            margin: '0 8px',
+            padding: '8px 16px',
+            borderBottom: `4px solid ${
+              showResult
+                ? isCorrect ? '#52c41a' : '#ff4d4f'
+                : '#1890ff'
+            }`,
+            color: showResult
+              ? isCorrect ? '#52c41a' : '#ff4d4f'
+              : '#1890ff',
+            fontWeight: 600,
+            transition: 'all 0.3s',
+            opacity: showResult && !isCorrect ? 0.6 : 1
+          }}
+        >
+          {letter}
+        </div>
+      );
+    });
+  };
+
+  // 渲染结果信息
+  const renderResultMessage = () => {
+    if (!result) return null;
+
+    return (
+      <div style={{ marginTop: 24 }}>
+        <Title level={4} style={{ color: result === 'correct' ? '#52c41a' : '#ff4d4f' }}>
+          {result === 'correct'
+            ? '正确！🎉'
+            : `正确答案：${words[currentWordIndex].word}`}
+        </Title>
+        {result === 'wrong' && (
+          <Text type="secondary" style={{ fontSize: 16 }}>
+            已尝试次数：{sessionResults.filter(r => !r).length + 1}
+          </Text>
+        )}
+      </div>
+    );
+  };
+
+  // 渲染单词额外信息
+  const renderWordInfo = () => {
+    if (result === 'correct') {
+      const currentWord = words[currentWordIndex];
+      return (
+        <div style={{ marginTop: 24 }}>
+          <Title level={5}>释义：{currentWord.definition}</Title>
+          <Title level={5}>读音：{currentWord.phonetic}</Title>
+          <Title level={5}>例句：{currentWord.examples}</Title>
+        </div>
+      );
+    }
+    return null;
+  };
+
+  if (isLoading) {
+    return (
+      <div style={{
+        display: 'flex',
+        justifyContent: 'center',
+        alignItems: 'center',
+        height: '100vh'
+      }}>
+        <Progress type="circle" percent={30} />
+      </div>
+    );
+  }
+
+  return (
+    <div style={{
+      minHeight: '100vh',
+      padding: 24,
+      background: '#f0f2f5',
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center'
+    }}>
+      <Card
+        style={{
+          width: '100%',
+          maxWidth: 800,
+          borderRadius: 16,
+          boxShadow: '0 4px 12px rgba(0,0,0,0.08)'
+        }}
+        bodyStyle={{ padding: 24 }}
+      >
+        {/* 进度条 */}
+        <div style={{ marginBottom: 32 }}>
+          <Progress
+            percent={Math.round((currentWordIndex + 1) / words.length * 100)}
+            status="active"
+            strokeColor={{ from: '#1890ff', to: '#52c41a' }}
+            format={() => `${currentWordIndex + 1}/${words.length}`}
+          />
+          <Text type="secondary" style={{ display: 'block', marginTop: 8 }}>
+            正确率：{Math.round((sessionResults.filter(r => r).length / (sessionResults.length || 1)) * 100)}%
+          </Text>
+        </div>
+
+        {/* 字母输入显示区 */}
+        <div style={{
+          minHeight: 160,
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          margin: '32px 0',
+          backgroundColor: '#fafafa',
+          borderRadius: 12,
+          padding: 24
+        }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap' }}>
+            {renderInputLetters()}
+          </div>
+        </div>
+
+        {/* 结果反馈 */}
+        {renderResultMessage()}
+
+        {/* 单词额外信息 */}
+        {renderWordInfo()}
+
+        {/* 控制按钮区 */}
+        <Row gutter={16} justify="center">
+          <Col>
+            <Button
+              icon={<LeftOutlined />}
+              onClick={() => goToWord(currentWordIndex - 1)}
+              disabled={currentWordIndex === 0}
+              shape="round"
+              size="large"
+            >
+              上一个
+            </Button>
+          </Col>
+
+          <Col>
+            <Button
+              icon={<SoundOutlined />}
+              onClick={() => speakWord(words[currentWordIndex].word)}
+              type="primary"
+              shape="round"
+              size="large"
+            >
+              重复发音
+            </Button>
+          </Col>
+
+          <Col>
+            <Button
+              icon={<RightOutlined />}
+              onClick={() => goToWord(currentWordIndex + 1)}
+              disabled={!result || currentWordIndex >= words.length - 1}
+              shape="round"
+              size="large"
+            >
+              下一个
+            </Button>
+          </Col>
+
+          <Col>
+            <Button
+              icon={<CloseCircleOutlined />}
+              onClick={handleSkip}
+              danger
+              shape="round"
+              size="large"
+            >
+              跳过
+            </Button>
+          </Col>
+        </Row>
+
+        {/* 操作提示 */}
+        <div style={{
+          marginTop: 24,
+          padding: 16,
+          backgroundColor: '#f6f6f6',
+          borderRadius: 8,
+          textAlign: 'center'
+        }}>
+          <Space direction="vertical">
+            <Text type="secondary">
+              ← 退格删除 &nbsp;&nbsp; Enter 提交答案
+            </Text>
+            <Text type="secondary" style={{ fontSize: 12 }}>
+              提示：直接使用键盘输入字母
+            </Text>
+          </Space>
+        </div>
+      </Card>
+    </div>
+  );
+};
+
+export default WordSpelling;
