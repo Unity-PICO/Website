@@ -123,6 +123,9 @@ const Login: React.FC = () => {
           email: values.username,
           password: values.password,
         });
+
+        const session = result.data.session;
+        console.log('token:',session.access_token);
       } else if (type === 'mobile') {
         result = await supabase.auth.signInWithOtp({
           phone: values.mobile,

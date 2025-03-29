@@ -1,13 +1,11 @@
 import { PageContainer } from '@ant-design/pro-components';
 import { useModel } from '@umijs/max';
-import { Card, theme } from 'antd';
-import React from 'react';
+import { Card, theme, Button } from 'antd';
+import React, { useState } from 'react';
+// 新增导入组件
+import ProgressDashboard from '@/components/ProgressDashboard';
+import GoalSetting from '@/components/GoalSetting';
 
-/**
- * 每个单独的卡片，为了复用样式抽成了组件
- * @param param0
- * @returns
- */
 const InfoCard: React.FC<{
   title: string;
   index: number;
@@ -15,7 +13,6 @@ const InfoCard: React.FC<{
   href: string;
 }> = ({ title, href, index, desc }) => {
   const { useToken } = theme;
-
   const { token } = useToken();
 
   return (
@@ -77,7 +74,7 @@ const InfoCard: React.FC<{
         {desc}
       </div>
       <a href={href} target="_blank" rel="noreferrer">
-        了解更多 {'>'}
+        立即体验 {'>'}
       </a>
     </div>
   );
@@ -86,19 +83,35 @@ const InfoCard: React.FC<{
 const Welcome: React.FC = () => {
   const { token } = theme.useToken();
   const { initialState } = useModel('@@initialState');
+  const [showGoalSetting, setShowGoalSetting] = useState(false);
+
   return (
     <PageContainer>
+      {/* 目标设置弹窗 */}
+      <GoalSetting
+        visible={showGoalSetting}
+        onClose={() => setShowGoalSetting(false)}
+      />
+
       <Card
         style={{
           borderRadius: 8,
+          position: 'relative',
         }}
         bodyStyle={{
           backgroundImage:
             initialState?.settings?.navTheme === 'realDark'
-              ? 'background-image: linear-gradient(75deg, #1A1B1F 0%, #191C1F 100%)'
-              : 'background-image: linear-gradient(75deg, #FBFDFF 0%, #F5F7FF 100%)',
+              ? 'linear-gradient(75deg, #1A1B1F 0%, #191C1F 100%)'
+              : 'linear-gradient(75deg, #FBFDFF 0%, #F5F7FF 100%)',
         }}
       >
+        {/* 新增进度看板 */}
+        <div style={{ marginBottom: 32 }}>
+          <ProgressDashboard
+            onSettingClick={() => setShowGoalSetting(true)}
+          />
+        </div>
+
         <div
           style={{
             backgroundPosition: '100% -30%',
@@ -112,48 +125,68 @@ const Welcome: React.FC = () => {
             style={{
               fontSize: '20px',
               color: token.colorTextHeading,
+              marginBottom: 8,
             }}
           >
-            欢迎使用 Ant Design Pro
+            欢迎使用智能单词练习系统
           </div>
           <p
             style={{
               fontSize: '14px',
               color: token.colorTextSecondary,
               lineHeight: '22px',
-              marginTop: 16,
               marginBottom: 32,
               width: '65%',
             }}
           >
-            Ant Design Pro 是一个整合了 umi，Ant Design 和 ProComponents
-            的脚手架方案。致力于在设计规范和基础组件的基础上，继续向上构建，提炼出典型模板/业务组件/配套设计资源，进一步提升企业级中后台产品设计研发过程中的『用户』和『设计者』的体验。
+            基于艾宾浩斯记忆曲线算法，智能规划你的学习路径。每日坚持练习，30天词汇量突破5000！
           </p>
+
+          {/* 功能入口卡片 */}
           <div
             style={{
               display: 'flex',
               flexWrap: 'wrap',
               gap: 16,
+              marginTop: 40,
             }}
           >
             <InfoCard
               index={1}
-              href="https://umijs.org/docs/introduce/introduce"
-              title="了解 umi"
-              desc="umi 是一个可扩展的企业级前端应用框架,umi 以路由为基础的，同时支持配置式路由和约定式路由，保证路由的功能完备，并以此进行功能扩展。"
+              href="/practice"
+              title="开始今日练习"
+              desc="根据记忆曲线生成个性化练习题，包含拼写/听力/选择题等多种题型"
             />
             <InfoCard
               index={2}
-              title="了解 ant design"
-              href="https://ant.design"
-              desc="antd 是基于 Ant Design 设计体系的 React UI 组件库，主要用于研发企业级中后台产品。"
+              href="/stats"
+              title="学习报告"
+              desc="可视化学习数据：记忆保持率/遗忘曲线/进步趋势分析"
             />
             <InfoCard
               index={3}
-              title="了解 Pro Components"
-              href="https://procomponents.ant.design"
-              desc="ProComponents 是一个基于 Ant Design 做了更高抽象的模板组件，以 一个组件就是一个页面为开发理念，为中后台开发带来更好的体验。"
+              href="/words"
+              title="我的词库"
+              desc="管理你的专属词库，支持Excel导入/智能分类/难词标记"
             />
+          </div>
+
+          {/* 快捷操作区 */}
+          <div style={{ marginTop: 32 }}>
+            <Button
+              type="primary"
+              size="large"
+              onClick={() => window.location.href = '/practice'}
+              style={{ marginRight: 16 }}
+            >
+              立即开始练习
+            </Button>
+            <Button
+              size="large"
+              onClick={() => setShowGoalSetting(true)}
+            >
+              修改今日目标
+            </Button>
           </div>
         </div>
       </Card>

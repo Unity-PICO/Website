@@ -1,0 +1,314 @@
+import React, { useState, useEffect } from'react';
+import {Card, Button, Radio, Checkbox, Tabs, Spin, message, Segmented} from 'antd';
+import type { TabsProps } from 'antd';
+import { useParams } from'react-router-dom';
+import supabase from '@/supabaseClient';
+
+interface ReadingArticle {
+  id: string;
+  title: string;
+  content: string;
+  difficulty_level: number;
+}
+
+interface ReadingQuestion {
+  id: string;
+  question_type: string;
+  question_text: string;
+  options: string[];
+  correct_answers: { values: string[] };
+  paragraph_ref: number;
+}
+
+const TestPage: React.FC = () => {
+  const {groupId} = useParams<{ groupId: string }>();
+  const [loading, setLoading] = useState(true);
+  const [articles, setArticles] = useState<ReadingArticle[]>([]);
+  const [questionsMap, setQuestionsMap] = useState<{ [key: string]: ReadingQuestion[] }>({});
+  const [userAnswers, setUserAnswers] = useState<{ [key: string]: string | string[] }>({});
+  const [activeArticleId, setActiveArticleId] = useState<string>();
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+
+
+  // 获取组内文章和题目
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        // 获取组内文章
+        const {data: groupArticles} = await supabase
+          .from('article_group_members')
+          .select('article_id')
+          .eq('group_id', groupId)
+
+        if (!groupArticles) return;
+
+        // 获取文章详细信息
+        const articleIds = groupArticles.map(a => a.article_id);
+        const {data: articlesData} = await supabase
+          .from('reading_articles')
+          .select('id, title, content, difficulty_level')
+          .in('id', articleIds);
+
+        if (articlesData) {
+          setArticles(articlesData);
+          setActiveArticleId(articlesData[0]?.id);
+        }
+
+        // 批量获取所有题目
+        const {data: questionsData} = await supabase
+          .from('reading_questions')
+          .select('id, article_id, question_type, question_text, options, correct_answers, paragraph_ref')
+          .in('article_id', articleIds);
+
+        // 按文章ID分组题目
+        if (questionsData) {
+          const map = questionsData.reduce((acc, q) => {
+            acc[q.article_id] = [...(acc[q.article_id] || []), q];
+            return acc;
+          }, {} as { [key: string]: ReadingQuestion[] });
+          setQuestionsMap(map);
+        }
+      } catch (error) {
+        message.error('数据加载失败');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, [groupId]);
+
+  // 处理答案选择
+  const handleAnswer = (questionId: string, value: string | string[]) => {
+    if (!activeArticleId) return;
+
+    // 使用文章ID+题目ID作为复合键
+    const compoundKey = `${activeArticleId}_${questionId}`;
+
+    setUserAnswers(prev => ({
+      ...prev,
+      [compoundKey]: value
+    }));
+  };
+
+  const getCurrentAnswer = () => {
+    if (!activeArticleId || !currentQuestion) return undefined;
+
+    const compoundKey = `${activeArticleId}_${currentQuestion.id}`;
+    return userAnswers[compoundKey];
+  };
+
+  // 获取当前文章的题目列表
+  const currentQuestions = activeArticleId ? questionsMap[activeArticleId] || [] : [];
+  const currentQuestion = currentQuestions[currentQuestionIndex];
+  const totalQuestions = currentQuestions.length;
+
+  // 文章切换处理
+  const handleArticleChange = (articleId: string) => {
+    setActiveArticleId(articleId);
+    setCurrentQuestionIndex(0); // 切换文章时重置到第一题
+  };
+
+  // 题目导航处理
+  const handleQuestionNavigate = (direction: 'prev' | 'next') => {
+    setCurrentQuestionIndex(prev => {
+      if (direction === 'prev' && prev > 0) return prev - 1;
+      if (direction === 'next' && prev < totalQuestions - 1) return prev + 1;
+      return prev;
+    });
+  };
+
+  const handleSubmit = async () => {
+  try {
+    const { data: { user } } = await supabase.auth.getUser();
+    const userId = user?.id;
+    if (!userId) {
+      message.error('用户未登录');
+      return;
+    }
+
+    // 获取当前文章所有问题
+    const currentQuestions = questionsMap[activeArticleId || ''] || [];
+    const currentArticleAnswers = Object.entries(userAnswers)
+        .filter(([key]) => key.startsWith(`${activeArticleId}_`))
+        .reduce((acc, [key, value]) => ({
+          ...acc,
+          [key.split('_')[1]]: value // 提取纯题目ID
+        }), {} as { [key: string]: string | string[] });
+    // 构建符合表结构的提交数据
+    const submissions = currentQuestions.map(question => {
+      const userAnswer = currentArticleAnswers[question.id];
+      const correctAnswers = question.correct_answers.values;
+
+      // 转换答案为标准化格式
+      const userResponse = Array.isArray(userAnswer) ?
+        userAnswer.sort() :
+        [userAnswer || ''];
+      const correctResponse = correctAnswers.sort();
+
+      return {
+        user_id: userId,
+        question_id: parseInt(question.id, 10),
+        article_id: parseInt(activeArticleId || '0', 10),
+        response_data: userAnswer || null,
+        is_correct: JSON.stringify(userResponse) === JSON.stringify(correctResponse),
+        time_spent: 90, // 示例值，需替换实际计时逻辑
+        created_at: new Date().toISOString(),
+        article_groups:groupId
+      };
+    });
+
+    // 批量插入数据
+    const { error } = await supabase
+      .from('user_responses_reading')
+      .insert(submissions);
+
+    if (error) throw error;
+
+    message.success(`成功提交 ${submissions.length} 题答案`);
+    setUserAnswers({}); // 清空当前答案
+
+  } catch (error) {
+    console.error('提交错误:', error);
+    message.error('提交失败，请检查控制台');
+  }
+};
+
+  // 获取当前激活的文章
+  const activeArticle = articles.find(article => article.id === activeArticleId);
+
+  return (
+    <Spin spinning={loading}>
+      <div style={{
+        display: 'flex',
+        flexDirection: 'column',
+        height: '100vh',
+        position: 'relative'
+      }}>
+        {/* 顶部文章切换导航 */}
+        <div className="p-4 bg-white border-b">
+          <Segmented
+            options={articles.map(article => ({
+              label: (
+                <span>
+                  {article.title}
+                  <span className="ml-2 text-xs text-gray-500">
+                    难度：{'★'.repeat(article.difficulty_level)}
+                  </span>
+                </span>
+              ),
+              value: article.id
+            }))}
+            value={activeArticleId}
+            onChange={value => handleArticleChange(value as string)}
+            size="large"
+          />
+        </div>
+
+        {/* 上半部分 - 文章内容区 */}
+        <div style={{
+          flex: 1,
+          overflow: 'auto',
+          padding: 24,
+          backgroundColor: '#fff'
+        }}>
+          {activeArticle && (
+            <Card
+              title="文章内容"
+              className="max-w-3xl mx-auto shadow-sm"
+              style={{ minHeight: '100%' }}
+            >
+              <div className="whitespace-pre-wrap text-gray-700 leading-relaxed text-justify">
+                {activeArticle.content.split('\n').map((paragraph, index) => (
+                  <p key={index} className="mb-4 indent-8">
+                    {paragraph}
+                  </p>
+                ))}
+              </div>
+            </Card>
+          )}
+        </div>
+
+        {/* 下半部分 - 固定答题区 */}
+        <div style={{
+          background: '#fff',
+          borderTop: '1px solid #e8e8e8',
+          boxShadow: '0 -2px 8px rgba(0, 0, 0, 0.05)',
+          position: 'sticky',
+          bottom: 0,
+          zIndex: 100,
+          height: '40vh',
+          minHeight: 320
+        }}>
+          <div className="h-full flex flex-col">
+            {/* 题目导航区 */}
+            <div className="p-4 max-w-3xl mx-auto flex-1 overflow-y-auto">
+              <div className="flex justify-between items-center mb-4">
+                <Button
+                  onClick={() => handleQuestionNavigate('prev')}
+                  disabled={currentQuestionIndex === 0}
+                >
+                  上一题
+                </Button>
+                <span className="text-gray-600">
+                  题目 {currentQuestionIndex + 1} / {totalQuestions}
+                </span>
+                <Button
+                  onClick={() => handleQuestionNavigate('next')}
+                  disabled={currentQuestionIndex === totalQuestions - 1}
+                >
+                  下一题
+                </Button>
+              </div>
+
+              {/* 题目内容 */}
+              {currentQuestion && (
+              <Card
+                title={`问题（第${currentQuestion.paragraph_ref}段）`}
+                className="shadow-sm"
+              >
+                <p className="font-medium mb-4">{currentQuestion.question_text}</p>
+                {currentQuestion.question_type === 'multiple_choice' ? (
+                  <Checkbox.Group
+                    options={currentQuestion.options.map((o, i) => ({
+                      label: `${String.fromCharCode(65 + i)}. ${o}`,
+                      value: String.fromCharCode(65 + i)
+                    }))}
+                    value={getCurrentAnswer() as string[] || []}
+                    onChange={v => handleAnswer(currentQuestion.id, v)}
+                  />
+                ) : (
+                  <Radio.Group
+                    options={currentQuestion.options.map((o, i) => ({
+                      label: `${String.fromCharCode(65 + i)}. ${o}`,
+                      value: String.fromCharCode(65 + i)
+                    }))}
+                    value={getCurrentAnswer() as string || ''}
+                    onChange={e => handleAnswer(currentQuestion.id, e.target.value)}
+                  />
+                )}
+              </Card>
+            )}
+            </div>
+
+            {/* 提交按钮区 */}
+            <div className="p-4 border-t bg-gray-50">
+              <div className="max-w-3xl mx-auto text-center">
+                <Button
+                  type="primary"
+                  size="large"
+                  onClick={handleSubmit}
+                  className="w-48 h-12 text-lg"
+                >
+                  提交答案
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Spin>
+  );
+};
+
+export default TestPage;

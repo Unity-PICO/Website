@@ -29,10 +29,9 @@ export default [
     component: './Welcome',
   },
   {
-    name: 'list.table-list',
-    icon: 'table',
-    path: '/list',
-    component: './TableList',
+    path: '/admin',
+    name: '管理后台',
+    component: './admin',
   },
   {
     path: '/',
@@ -43,11 +42,60 @@ export default [
     component: './WordSpelling/index',
     name: "单词拼写",
   },
+
   {
-  path: '/admin',
-  name: '管理后台',
-  component: './admin',
+    path:'/settings',
+    component: './settings/index',
+    name:"设置页面",
   },
+  {
+    path:'/reading_selection',
+    component: './GroupSelection',
+    name:"阅读题目组选择",
+  },
+  {
+    path:'/reading/:groupId',
+    component:'./QuestionAnswering',
+    name:"阅读回答",
+    hideInMenu:true,
+  },
+  {
+    path: '/reading/history',
+    name: '阅读历史',
+    component: './ReadingHistory',
+  },
+  {
+    path: '/reading/detail/:groupId',
+    name: '详情',
+    component: './ReadingDetail',
+    hideInMenu: true
+  },
+  {
+    path: '/writing',
+    name:'写作训练',
+    component: './WritingList',
+  },
+  {
+    path: '/writing/start/:id',
+    component: './Writing/Start',
+    hideInMenu: true
+  },
+  {
+    path: '/my-essays',
+    name: '我的作文',
+    component: './EssayList',
+  },
+  {
+    path: '/essay/:id', // 动态路由参数
+    name: '作文详情',
+    hideInMenu: true, // 不在菜单显示
+    component: './EssayDetail',
+  },
+  // {
+  //   path: '/essays/:id',
+  //   component: './EssayDetail',
+  //   hideInMenu: true,
+  // },
   {
     path: '*',
     layout: false,

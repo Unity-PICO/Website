@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Button, message, Row, Col, Progress, Card, Typography, Space } from 'antd';
+import { Button, message, Row, Col, Progress, Card, Typography, Space, Skeleton } from 'antd';
 import { SoundOutlined, LeftOutlined, RightOutlined, CloseCircleOutlined } from '@ant-design/icons';
 import supabase from '../supabaseClient';
+import axios from 'axios';
+import { useNavigate } from 'umi';
 
 const { Title, Text } = Typography;
 
@@ -41,24 +43,39 @@ const WordSpelling: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const sessionResultsRef = useRef<boolean[]>([]);
   const [startTime, setStartTime] = useState<Date | null>(null);
-  const synthRef = useRef<SpeechSynthesis | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const navigate = useNavigate();
+  const [daylitime] = useState(5);
 
   // 获取单词列表
   useEffect(() => {
     const fetchWords = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
       setIsLoading(true);
       try {
-        const { data, error } = await supabase
+        const { data: userWordlistsData, error: userWordlistsError } = await supabase
+          .from('user_wordlists')
+          .select('wordlist_id')
+          .eq('user_id', user.id);
+
+        if (userWordlistsError) throw userWordlistsError;
+
+        // 提取所有的 wordlist_id
+        const wordlistIds = userWordlistsData.map(item => item.wordlist_id);
+
+        // 第二步：从 words 表中提取 id 为 wordlist_id 的单词
+        const { data: wordsData, error: wordsError } = await supabase
           .from('words')
           .select('id, word, phonetic, definition, examples')
+          .in('list_id', wordlistIds)
           .order('id', { ascending: true })
           .limit(wordCount);
 
-        if (error) throw error;
+        if (wordsError) throw wordsError;
 
-        setWords(data);
+        setWords(wordsData);
         setStartTime(new Date());
-        if (data.length > 0) speakWord(data[0].word);
+        if (wordsData.length > 0) speakWord(wordsData[0].word);
       } catch (error) {
         console.error('Error fetching words:', error);
         message.error('获取单词失败，请稍后重试');
@@ -70,16 +87,56 @@ const WordSpelling: React.FC = () => {
     fetchWords();
   }, [wordCount]);
 
-  // 语音合成配置
-  useEffect(() => {
-    synthRef.current = window.speechSynthesis;
-    return () => synthRef.current?.cancel();
+  // 调用 API 进行语音合成
+  const speakWord = useCallback(async (text: string) => {
+    try {
+      const response = await axios.post(
+        'https://api.coze.cn/v1/audio/speech',
+        {
+          voice_id: "7426720361732997129",
+          input: text
+        },
+        {
+          headers: {
+            "Authorization": "Bearer pat_EESL2yLWEl0GDXe2kGktdpEV8kZLL1mM4Jbd9V8HE6mNvHJP7IvKPIwmQV5fxud1",
+            "Content-Type": "application/json"
+          },
+          responseType: 'arraybuffer' // 接收二进制数据
+        }
+      );
+
+      const url = URL.createObjectURL(new Blob([response.data], { type: 'audio/mpeg' }));
+      if (audioRef.current) {
+        audioRef.current.src = url;
+        audioRef.current.play();
+      } else {
+        const audio = new Audio(url);
+        audioRef.current = audio;
+        audio.play();
+      }
+    } catch (error) {
+      console.error('Error fetching audio:', error);
+      message.error('获取音频失败，请稍后重试');
+    }
   }, []);
 
   // 键盘事件监听
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (isLoading || result) return;
+      if (isLoading) return;
+
+      if (result) {
+        if (e.key === 'Enter' && result) {
+          if (currentWordIndex < words.length - 1) {
+            goToWord(currentWordIndex + 1);
+            setInputLetters([]);
+            setResult(null);
+          } else {
+            completeSession();
+          }
+        }
+        return;
+      }
 
       const key = e.key.toLowerCase();
       // 字母输入
@@ -99,18 +156,6 @@ const WordSpelling: React.FC = () => {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [inputLetters, result, isLoading]);
-
-  // 播放单词发音
-  const speakWord = useCallback((word: string) => {
-    const synth = synthRef.current;
-    if (!synth) return;
-
-    synth.cancel();
-    const utterance = new SpeechSynthesisUtterance(word);
-    utterance.rate = 0.85;
-    utterance.pitch = 1.1;
-    synth.speak(utterance);
-  }, []);
 
   // 更新用户进度
   const updateUserProgress = async (userId: string, wordId: number, isCorrect: boolean) => {
@@ -153,7 +198,7 @@ const WordSpelling: React.FC = () => {
     const userInput = inputLetters.join('').toLowerCase();
     const isCorrect = userInput === currentWord.word;
 
-    setResult(isCorrect ? 'correct' : 'wrong');
+    setResult(isCorrect? 'correct' : 'wrong');
     sessionResultsRef.current = [...sessionResults, isCorrect];
     setSessionResults(sessionResultsRef.current);
 
@@ -168,15 +213,7 @@ const WordSpelling: React.FC = () => {
       console.error('User error:', error);
       message.error('用户验证失败');
     }
-
-    // 自动进入下一个单词或结束
-    if (currentWordIndex < words.length - 1) {
-      setTimeout(() => {
-        goToWord(currentWordIndex + 1);
-        setInputLetters([]);
-        setResult(null);
-      }, 2000);
-    } else {
+    if (result === "correct" && currentWordIndex === words.length - 1) {
       completeSession();
     }
   };
@@ -208,8 +245,18 @@ const WordSpelling: React.FC = () => {
         .insert([sessionData]);
 
       if (insertError) throw insertError;
+      const start = new Date(sessionData.start_time);
+      const end = new Date(sessionData.end_time);
+      const duringtime = Math.round((end.getTime() - start.getTime()) / (1000 * 60));
+      const { error: rpcError } = await supabase.rpc('update_study_time', {
+        p_user_id: user?.id, // 参数名与函数定义一致
+        p_minutes: duringtime,
+        p_words: words.length
+      });
 
+      if (rpcError) throw rpcError;
       message.success('练习完成！');
+      navigate("/welcome");
     } catch (error) {
       console.error('Session error:', error);
       message.error('保存练习记录失败');
@@ -263,15 +310,15 @@ const WordSpelling: React.FC = () => {
             padding: '8px 16px',
             borderBottom: `4px solid ${
               showResult
-                ? isCorrect ? '#52c41a' : '#ff4d4f'
+               ? isCorrect? '#52c41a' : '#ff4d4f'
                 : '#1890ff'
             }`,
             color: showResult
-              ? isCorrect ? '#52c41a' : '#ff4d4f'
+             ? isCorrect? '#52c41a' : '#ff4d4f'
               : '#1890ff',
             fontWeight: 600,
             transition: 'all 0.3s',
-            opacity: showResult && !isCorrect ? 0.6 : 1
+            opacity: showResult && !isCorrect? 0.6 : 1
           }}
         >
           {letter}
@@ -286,14 +333,14 @@ const WordSpelling: React.FC = () => {
 
     return (
       <div style={{ marginTop: 24 }}>
-        <Title level={4} style={{ color: result === 'correct' ? '#52c41a' : '#ff4d4f' }}>
+        <Title level={4} style={{ color: result === 'correct'? '#52c41a' : '#ff4d4f' }}>
           {result === 'correct'
-            ? '正确！🎉'
+           ? '正确！🎉'
             : `正确答案：${words[currentWordIndex].word}`}
         </Title>
         {result === 'wrong' && (
           <Text type="secondary" style={{ fontSize: 16 }}>
-            已尝试次数：{sessionResults.filter(r => !r).length + 1}
+            已尝试次数：{sessionResults.filter(r =>!r).length + 1}
           </Text>
         )}
       </div>
@@ -308,7 +355,15 @@ const WordSpelling: React.FC = () => {
         <div style={{ marginTop: 24 }}>
           <Title level={5}>释义：{currentWord.definition}</Title>
           <Title level={5}>读音：{currentWord.phonetic}</Title>
-          <Title level={5}>例句：{currentWord.examples}</Title>
+          <div style={{ display: 'flex', alignItems: 'center' }}>
+            <Title level={5}>例句：{currentWord.examples}</Title>
+            <Button
+              icon={<SoundOutlined />}
+              onClick={() => speakWord(currentWord.examples)}
+              style={{ marginLeft: 10 }}
+              size="small"
+            />
+          </div>
         </div>
       );
     }
@@ -318,12 +373,14 @@ const WordSpelling: React.FC = () => {
   if (isLoading) {
     return (
       <div style={{
+        minHeight: '100vh',
+        padding: 24,
+        background: '#f0f2f5',
         display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'center',
-        height: '100vh'
+        flexDirection: 'column',
+        alignItems: 'center'
       }}>
-        <Progress type="circle" percent={30} />
+        <Skeleton active paragraph={{ rows: 10 }} style={{ width: '100%', maxWidth: 800 }} />
       </div>
     );
   }
@@ -410,7 +467,15 @@ const WordSpelling: React.FC = () => {
           <Col>
             <Button
               icon={<RightOutlined />}
-              onClick={() => goToWord(currentWordIndex + 1)}
+              onClick={() => {
+                if (currentWordIndex < words.length - 1) {
+                  goToWord(currentWordIndex + 1);
+                  setInputLetters([]);
+                  setResult(null);
+                } else {
+                  completeSession();
+                }
+              }}
               disabled={!result || currentWordIndex >= words.length - 1}
               shape="round"
               size="large"

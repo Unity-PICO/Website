@@ -8,6 +8,7 @@ import defaultSettings from '../config/defaultSettings';
 import { errorConfig } from './requestErrorConfig';
 import { currentUser as queryCurrentUser } from '@/services/ant-design-pro/api';
 import React from 'react';
+import supabase from '@/supabaseClient'
 const isDev = process.env.NODE_ENV === 'development';
 const loginPath = '/user/login';
 
@@ -15,35 +16,56 @@ const loginPath = '/user/login';
  * @see  https://umijs.org/zh-CN/plugins/plugin-initial-state
  * */
 export async function getInitialState(): Promise<{
-  settings?: Partial<LayoutSettings>;
   currentUser?: API.CurrentUser;
-  loading?: boolean;
+  settings?: Partial<LayoutSettings>;
   fetchUserInfo?: () => Promise<API.CurrentUser | undefined>;
 }> {
-  const fetchUserInfo = async () => {
+  // 创建与 Supabase 兼容的用户信息查询方法
+  const fetchUserInfo = async (): Promise<API.CurrentUser | undefined> => {
     try {
-      const msg = await queryCurrentUser({
-        skipErrorHandler: true,
-      });
-      return msg.data;
+      // 使用 Supabase 获取用户信息
+      const { data: { user }, error } = await supabase.auth.getUser();
+
+      // 处理认证错误（如 token 失效）
+      if (error || !user) {
+        throw new Error('用户未认证');
+      }
+
+      // 映射 Supabase 用户数据到系统格式
+      const currentUser: API.CurrentUser = {
+        id: user.id,
+        name: user.user_metadata?.name || user.email?.split('@')[0] || '匿名用户',
+        avatar: user.user_metadata?.avatar || defaultSettings.logo,
+        email: user.email,
+        // 扩展其他业务字段...
+      };
+
+      return currentUser;
     } catch (error) {
+      // 清除无效会话并跳转登录
+      await supabase.auth.signOut();
       history.push(loginPath);
+      return undefined;
     }
-    return undefined;
   };
-  // 如果不是登录页面，执行
-  const { location } = history;
-  if (location.pathname !== loginPath) {
-    const currentUser = await fetchUserInfo();
-    return {
-      fetchUserInfo,
-      currentUser,
-      settings: defaultSettings as Partial<LayoutSettings>,
-    };
+
+  // 非登录页面执行初始化检查
+  if (history.location.pathname !== loginPath) {
+    try {
+      const currentUser = await fetchUserInfo();
+      return {
+        currentUser,
+        settings: { ...defaultSettings }, // 保持配置隔离性
+        fetchUserInfo,
+      };
+    } catch (error) {
+      console.error('初始化状态失败:', error);
+    }
   }
+
   return {
+    settings: { ...defaultSettings },
     fetchUserInfo,
-    settings: defaultSettings as Partial<LayoutSettings>,
   };
 }
 
