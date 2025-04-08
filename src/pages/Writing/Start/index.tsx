@@ -2,10 +2,10 @@ import { PageContainer } from '@ant-design/pro-components';
 import { useParams, useModel, history } from 'umi';
 import { useState, useEffect, useCallback } from 'react';
 import supabase from '@/supabaseClient';
-import { Button, Spin, message, Input, Form, Alert } from 'antd';
+import {Button, Spin, Form, Card, Typography, Input} from 'antd';
 import { debounce } from 'lodash-es';
 import sanitizeHtml from 'sanitize-html';
-
+const { Title } = Typography;
 const { TextArea } = Input;
 
 // 安全配置
@@ -67,21 +67,18 @@ export default () => {
     } finally {
       setAutoSaving(false);
     }
-  }, 5000), [questionId]);
+  }, 3000), [questionId]);
 
   // 输入处理（带安全过滤）
   const handleContentChange = (newContent: string) => {
-    // 过滤危险内容
     const cleanContent = newContent
       .replace(/<script.*?>.*?<\/script>/gi, '')
       .replace(/on\w+=".*?"/gi, '');
-
     setContent(cleanContent);
     autoSaveDraft(cleanContent);
   };
 
-  // 提交处理（优化验证逻辑）
-  // 修改提交处理函数
+  // 提交处理
 const handleSubmit = async () => {
   try {
     await form.validateFields();
@@ -162,20 +159,16 @@ const handleSubmit = async () => {
 
   return (
     <PageContainer
-      title={`写作题目 - ${question.type.toUpperCase()}`}
+      title={`写作练习 - ${question?.type}`}
       onBack={() => history.back()}
       loading={autoSaving}
       loadingTip="自动保存中..."
     >
-      <div className="mb-6 p-4 bg-gray-50 rounded-lg">
-        <Alert
-          message="安全提示"
-          description="请不要在作文中包含个人信息或敏感内容"
-          type="info"
-          showIcon
-          className="mb-4"
-        />
-        <h3 className="text-lg font-semibold mb-2">题目要求</h3>
+      <Card
+        title="写作题目"
+        bordered={false}
+        headStyle={{ fontSize: '18px', fontWeight: 600 }}
+      >
         <div dangerouslySetInnerHTML={{ __html: question.safeContent }} />
         {question.image_path && (
           <img
@@ -183,50 +176,28 @@ const handleSubmit = async () => {
               .from('questions')
               .getPublicUrl(question.image_path).data.publicUrl}
             alt="题目配图"
-            className="mt-4 max-w-2xl"
-            onError={(e) => {
-              (e.target as HTMLImageElement).style.display = 'none';
-            }}
+            style={{ marginTop: 16, maxWidth: '100%' }}
           />
         )}
-      </div>
-
-      <Form form={form} initialValues={{ content }}>
+      </Card>
+      <Form form={form} style={{ marginTop: 24 }}>
         <Form.Item
           name="content"
           rules={[
             { required: true, message: '请输入作文内容' },
             { max: 5000, message: '作文长度不能超过5000字符' },
-            {
-              validator: (_, value) =>
-                value.trim().length < 50
-                  ? Promise.reject('内容过短，最少需要50字符')
-                  : Promise.resolve()
-            }
+            { min: 50, message: '内容过短，最少需要50字符' }
           ]}
         >
           <TextArea
-            autoSize={{ minRows: 8, maxRows: 20 }}
-            showCount={{
-              formatter: ({ value }) =>
-                `${value.length}/2000 字符 (约${Math.ceil(value.length/50)}句话)`
-            }}
-            allowClear
+            autoSize={{ minRows: 10 }}
             placeholder="在此输入您的作文..."
             onChange={(e) => handleContentChange(e.target.value)}
-            className="writing-textarea"
-            style={{ fontSize: '16px', lineHeight: '1.6' }}
+            style={{ fontSize: 16, padding: 12 }}
           />
         </Form.Item>
       </Form>
-
-      <div className="mt-4 flex justify-between items-center">
-        <Button
-          type="link"
-          onClick={() => history.push('/writing-guide')}
-        >
-          查看写作指南
-        </Button>
+      <div style={{ textAlign: 'right', marginTop: 24 }}>
         <Button
           type="primary"
           size="large"

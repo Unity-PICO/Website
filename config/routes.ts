@@ -29,11 +29,6 @@ export default [
     component: './Welcome',
   },
   {
-    path: '/admin',
-    name: '管理后台',
-    component: './admin',
-  },
-  {
     path: '/',
     redirect: '/welcome',
   },
@@ -41,17 +36,13 @@ export default [
     path: '/word-spelling',
     component: './WordSpelling/index',
     name: "单词拼写",
-  },
-
-  {
-    path:'/settings',
-    component: './settings/index',
-    name:"设置页面",
+    icon:'FileWordOutlined',
   },
   {
     path:'/reading_selection',
     component: './GroupSelection',
-    name:"阅读题目组选择",
+    name:"阅读练习",
+    icon:'ReadOutlined',
   },
   {
     path:'/reading/:groupId',
@@ -63,6 +54,7 @@ export default [
     path: '/reading/history',
     name: '阅读历史',
     component: './ReadingHistory',
+    icon:'ReadOutlined',
   },
   {
     path: '/reading/detail/:groupId',
@@ -74,6 +66,7 @@ export default [
     path: '/writing',
     name:'写作训练',
     component: './WritingList',
+    icon:'EditOutlined',
   },
   {
     path: '/writing/start/:id',
@@ -84,11 +77,12 @@ export default [
     path: '/my-essays',
     name: '我的作文',
     component: './EssayList',
+    icon:'EditOutlined',
   },
   {
-    path: '/essay/:id', // 动态路由参数
+    path: '/essay/:id',
     name: '作文详情',
-    hideInMenu: true, // 不在菜单显示
+    hideInMenu: true,
     component: './EssayDetail',
   },
   // {
@@ -96,6 +90,22 @@ export default [
   //   component: './EssayDetail',
   //   hideInMenu: true,
   // },
+  {
+    path: '/speaking',
+    name: '口语练习',
+    component: './SpeakingPractice',
+    icon:'MessageOutlined',
+  },
+  {
+    path:'/settings',
+    component: './settings/index',
+    name:"设置页面",
+  },
+  {
+    path: '/admin',
+    name: '管理后台',
+    component: './admin',
+  },
   {
     path: '*',
     layout: false,
