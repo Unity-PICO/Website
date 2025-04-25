@@ -1,408 +1,489 @@
 import { useRef, useState } from 'react';
-import {
-  EventNames,
-  RealtimeAPIError,
-  RealtimeClient,
-  RealtimeError,
-  RealtimeUtils,
-} from '@coze/realtime-api';
-import { Row, Col, Button, Space, List, message, Card } from 'antd';
-import { CozeAPI, COZE_CN_BASE_URL, ChatEventType } from '@coze/api';
+import { Row, Col, Button, Space, List, message, Card, Modal } from 'antd';
 import { useTokenWithPat } from '@/hook';
-import {AudioMutedOutlined, AudioOutlined, DisconnectOutlined,
-  LaptopOutlined,
-  LoadingOutlined, MessageOutlined, MutedOutlined, NotificationOutlined, RobotOutlined,
-  SoundOutlined,
-  StopOutlined, UserOutlined, VideoCameraAddOutlined,
-  VideoCameraOutlined} from "@ant-design/icons";
+import {
+    AudioMutedOutlined,
+    AudioOutlined,
+    DisconnectOutlined,
+    LaptopOutlined,
+    LoadingOutlined,
+    MessageOutlined,
+    MutedOutlined,
+    NotificationOutlined,
+    RobotOutlined,
+    SoundOutlined,
+    StopOutlined,
+    UserOutlined,
+    VideoCameraAddOutlined,
+    VideoCameraOutlined
+} from "@ant-design/icons";
+import {
+    EventNames,
+    RealtimeAPIError,
+    RealtimeClient,
+    RealtimeError,
+    RealtimeUtils,
+} from '@coze/realtime-api';
+import { CozeAPI, COZE_CN_BASE_URL, ChatEventType } from '@coze/api';
 
-const botId = process.env.CHATBOT_SPEAKING_ID;
+// 定义botId
+const botId = '7471861030994346021';
+
+// 定义消息接口
+interface Message {
+    id?: string;
+    content: string;
+    time?: string;
+    duration?: string;
+    isAI?: boolean;
+}
 
 function SpeakingPractice() {
-  const clientRef = useRef<RealtimeClient | null>(null);
-  // 实时语音回复消息列表
-  const [messageList, setMessageList] = useState<string[]>([]);
-  // 是否正在连接
-  const [isConnecting, setIsConnecting] = useState(false);
-  // 是否已连接
-  const [isConnected, setIsConnected] = useState(false);
-  // 是否开启麦克风
-  const [audioEnabled, setAudioEnabled] = useState(true);
-  // 是否支持视频
-  const [isSupportVideo, setIsSupportVideo] = useState(false);
-
-  const { getToken } = useTokenWithPat();
-  // const { getToken } = useTokenWithDevice();
-  // const { getToken } = useTokenWithJWT();
-  // const { getToken } = useTokenWithPKCE();
-  // const { getToken } = useTokenWithWeb();
-  async function getVoices() {
-    const api = new CozeAPI({
-      token: getToken,
-      baseURL: COZE_CN_BASE_URL,
-      allowPersonalAccessTokenInBrowser: true,
+    const clientRef = useRef<RealtimeClient | null>(null);
+    // 视频引用
+    const videoRef = useRef<HTMLVideoElement>(null);
+    // 实时语音回复消息列表
+    const [messageList, setMessageList] = useState<Message[]>([]);
+    // 是否正在连接
+    const [isConnecting, setIsConnecting] = useState(false);
+    // 是否已连接
+    const [isConnected, setIsConnected] = useState(false);
+    // 是否开启麦克风
+    const [audioEnabled, setAudioEnabled] = useState(true);
+    // 是否支持视频
+    const [isSupportVideo, setIsSupportVideo] = useState(false);
+    // 是否显示 AI 总结界面
+    const [showAISummary, setShowAISummary] = useState(false);
+    // AI 总结模拟数据
+    const [aiSummaryData, setAISummaryData] = useState({
+        grammarScore: 7.5,
+        vocabularyScore: 7.0,
+        fluencyScore: 6.5,
+        pronunciationScore: 7.0,
+        overallSuggestions: "你的语法掌握较好，但在词汇运用上可以更加丰富多样，流利度方面可以注意语速的均匀，发音部分个别单词需要注意重音。"
     });
 
-    const voices = await api.audio.voices.list();
-    return voices.voice_list;
-  }
+    const { getToken } = useTokenWithPat();
 
-  async function initClient() {
-    const permission = await RealtimeUtils.checkDevicePermission(true);
-    if (!permission.audio) {
-      throw new Error('需要麦克风访问权限');
-    }
-    // 记录是否支持视频
-    setIsSupportVideo(permission.video);
-
-    // 获取可用音色列表(可选)
-    const voices = await getVoices();
-
-    const client = new RealtimeClient({
-      accessToken: getToken,
-      botId,
-      connectorId: '1024',
-      voiceId: voices.length > 0 ? voices[0].voice_id : undefined,
-      allowPersonalAccessTokenInBrowser: true, // 可选：允许在浏览器中使用个人访问令牌
-      debug: true,
-      videoConfig: permission.video
-        ? {
-            renderDom: 'local-player',
-          }
-        : undefined,
-    });
-
-    clientRef.current = client;
-
-    handleMessageEvent();
-  }
-
-  const handleMessageEvent = async () => {
-    let lastEvent: any;
-
-    clientRef.current?.on(EventNames.ALL_SERVER, (eventName, event: any) => {
-      if (
-        event.event_type !== ChatEventType.CONVERSATION_MESSAGE_DELTA &&
-        event.event_type !== ChatEventType.CONVERSATION_MESSAGE_COMPLETED
-      ) {
-        return;
-      }
-      const content = event.data.content;
-      setMessageList(prev => {
-        // 如果上一个事件是增量更新，则附加到最后一条消息
-        if (
-          lastEvent?.event_type === ChatEventType.CONVERSATION_MESSAGE_DELTA
-        ) {
-          return [...prev.slice(0, -1), prev[prev.length - 1] + content];
-        }
-        // 否则添加新消息
-        if (event.event_type === ChatEventType.CONVERSATION_MESSAGE_DELTA) {
-          return [...prev, content];
-        }
-        return prev;
-      });
-      lastEvent = event;
-    });
-  };
-
-  const handleConnect = async () => {
-    try {
-      if (!clientRef.current) {
-        await initClient();
-      }
-      await clientRef.current?.connect();
-      setIsConnected(true);
-    } catch (error) {
-      console.error(error);
-      if (error instanceof RealtimeAPIError) {
-        switch (error.code) {
-          case RealtimeError.CREATE_ROOM_ERROR:
-            message.error(`创建房间失败: ${error.message}`);
-            break;
-          case RealtimeError.CONNECTION_ERROR:
-            message.error(`加入房间失败: ${error.message}`);
-            break;
-          case RealtimeError.DEVICE_ACCESS_ERROR:
-            message.error(`获取设备失败: ${error.message}`);
-            break;
-          default:
-            message.error(`连接错误: ${error.message}`);
-        }
-      } else {
-        message.error('连接错误：' + error);
-      }
-    }
-  };
-
-  const handleInterrupt = () => {
-    try {
-      clientRef.current?.interrupt();
-    } catch (error) {
-      message.error('打断失败：' + error);
-    }
-  };
-
-  const handleDisconnect = () => {
-    try {
-      clientRef.current?.disconnect();
-      clientRef.current?.clearEventHandlers();
-      clientRef.current = null;
-      setIsConnected(false);
-    } catch (error) {
-      message.error('断开失败：' + error);
-    }
-  };
-
-  const toggleMicrophone = async () => {
-    try {
-      await clientRef.current?.setAudioEnable(!audioEnabled);
-      setAudioEnabled(!audioEnabled);
-    } catch (error) {
-      message.error('切换麦克风状态失败：' + error);
-    }
-  };
-
-  return (
-  <div style={{
-    padding: '24px 5%',
-    minHeight: '100vh',
-    backgroundColor: '#f5f5f5',
-    boxSizing: 'border-box'
-  }}>
-    {/* 操作控制区 */}
-    <div style={{
-      marginBottom: 32,
-      padding: 24,
-      backgroundColor: '#ffffff',
-      borderRadius: 12,
-      boxShadow: '0 4px 12px rgba(0,0,0,0.08)'
-    }}>
-      <Space
-        direction="horizontal"
-        size="middle"
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          rowGap: 16
-        }}
-      >
-        <Button
-          type="primary"
-          size="large"
-          icon={<VideoCameraAddOutlined />}
-          disabled={isConnected || isConnecting}
-          onClick={() => {
-            setIsConnecting(true);
-            handleConnect().finally(() => {
-              setIsConnecting(false);
+    // 获取可用音色列表
+    async function getVoices() {
+        try {
+            const api = new CozeAPI({
+                token: 'pat_Iw7tpUVM656Gg7V7F60KMJkKtUJoT3oGv8w7FPofwrHZKX4GmDXXQIT6arPZnuqg',
+                baseURL: COZE_CN_BASE_URL,
+                allowPersonalAccessTokenInBrowser: true,
             });
-          }}
-          style={{
-            minWidth: 160,
-            height: 48,
-            fontSize: 16,
-            borderRadius: 8
-          }}
-        >
-          {isConnecting ? <LoadingOutlined spin /> : '开始口语练习'}
-        </Button>
 
-        <Button
-          danger
-          size="large"
-          icon={<StopOutlined />}
-          disabled={!isConnected}
-          onClick={handleDisconnect}
-          style={{
-            minWidth: 120,
-            height: 48,
-            fontSize: 16,
-            borderRadius: 8
-          }}
-        >
-          结束口语练习
-        </Button>
+            const voices = await api.audio.voices.list();
+            return voices.voice_list;
+        } catch (error) {
+            console.error("获取音色失败:", error);
+            return [];
+        }
+    }
 
-        <Button
-          size="large"
-          icon={audioEnabled ? <SoundOutlined /> : <MutedOutlined />}
-          disabled={!isConnected}
-          onClick={toggleMicrophone}
-          style={{
-            minWidth: 140,
-            height: 48,
-            fontSize: 16,
-            borderRadius: 8
-          }}
-        >
-          {audioEnabled ? '关闭麦克风' : '开启麦克风'}
-        </Button>
+    // 初始化客户端
+    async function initClient() {
+        // 检查设备权限
+        const permission = await RealtimeUtils.checkDevicePermission(true);
+        if (!permission.audio) {
+            throw new Error('需要麦克风访问权限');
+        }
+        // 记录是否支持视频
+        // setIsSupportVideo(permission.video);
 
-        <Button
-          size="large"
-          icon={<NotificationOutlined />}
-          disabled={!isConnected}
-          onClick={handleInterrupt}
-          style={{
-            minWidth: 140,
-            height: 48,
-            fontSize: 16,
-            borderRadius: 8
-          }}
-        >
-          打断AI考官
-        </Button>
-      </Space>
-    </div>
+        // 获取可用音色列表
+        const voices = await getVoices();
 
-    {/* 主内容区 */}
-    <Row gutter={32} style={{ marginBottom: 24 }}>
-      {/* 视频展示区 */}
-      <Col xs={24} lg={16}>
-        <Card
-          title={<span style={{ fontSize: 18 }}><VideoCameraOutlined /> 实时AI雅思口语交流</span>}
-          headStyle={{
-            padding: '0 24px',
-            height: 64,
-            borderBottom: '2px solid #f0f0f0',
-            borderRadius: '12px 12px 0 0'
-          }}
-          bodyStyle={{
-            padding: 24,
-            height: 'calc(80vh - 200px)',
-            minHeight: 480
-          }}
-          style={{
-            borderRadius: 12,
-            boxShadow: '0 4px 12px rgba(0,0,0,0.08)'
-          }}
-        >
-          <div style={{
-            width: '100%',
-            height: '100%',
-            backgroundColor: '#000',
-            borderRadius: 8,
-            overflow: 'hidden',
-            position: 'relative'
-          }}>
-            {isSupportVideo ? (
-              <div
-                id="local-player"
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  objectFit: 'contain'
-                }}
-              />
-            ) : (
-              <div style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                height: '100%',
-                color: '#fff',
-                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'
-              }}>
-                <LaptopOutlined style={{ fontSize: 64, marginBottom: 16 }} />
-                <div style={{ fontSize: 18 }}>视频功能初始化中...</div>
-                <div style={{ fontSize: 14, marginTop: 8 }}>请允许浏览器访问摄像头权限</div>
-              </div>
-            )}
-          </div>
-        </Card>
-      </Col>
+        // 创建客户端
+        const client = new RealtimeClient({
+            accessToken: getToken,
+            botId,
+            connectorId: '1024',
+            voiceId: voices.length > 0 ? voices[0].voice_id : undefined,
+            allowPersonalAccessTokenInBrowser: true,
+            debug: true,
+            videoConfig: undefined,
+        });
 
-      {/* 对话记录区 */}
-      <Col xs={24} lg={8}>
-        <Card
-          title={<span style={{ fontSize: 18 }}><MessageOutlined /> 对话记录</span>}
-          headStyle={{
-            padding: '0 24px',
-            height: 64,
-            borderBottom: '2px solid #f0f0f0',
-            borderRadius: '12px 12px 0 0'
-          }}
-          bodyStyle={{
-            padding: 0,
-            height: 'calc(80vh - 200px)',
-            minHeight: 480
-          }}
-          style={{
-            borderRadius: 12,
-            boxShadow: '0 4px 12px rgba(0,0,0,0.08)'
-          }}
+        clientRef.current = client;
+
+        handleMessageEvent();
+    }
+
+    // 处理消息事件
+    const handleMessageEvent = () => {
+        let lastEvent: any;
+
+        clientRef.current?.on(EventNames.ALL_SERVER, (eventName, event: any) => {
+            if (
+                event.event_type !== ChatEventType.CONVERSATION_MESSAGE_DELTA &&
+                event.event_type !== ChatEventType.CONVERSATION_MESSAGE_COMPLETED
+            ) {
+                return;
+            }
+            
+            const content = event.data.content;
+            // 忽略空内容消息
+            if (!content || !content.trim()) {
+                return;
+            }
+            
+            // 根据角色判断消息来源
+            const isAI = event.data.role === 'assistant';
+            
+            setMessageList(prev => {
+                if (
+                    lastEvent?.event_type === ChatEventType.CONVERSATION_MESSAGE_DELTA
+                ) {
+                    const lastMessage = prev[prev.length - 1];
+                    return [...prev.slice(0, -1), {
+                        ...lastMessage,
+                        content: lastMessage.content + content
+                    }];
+                }
+                if (event.event_type === ChatEventType.CONVERSATION_MESSAGE_DELTA) {
+                    return [...prev, {
+                        id: Date.now().toString(),
+                        content: content,
+                        time: '刚刚',
+                        isAI: isAI
+                    }];
+                }
+                return prev;
+            });
+            lastEvent = event;
+            
+            // 当AI回复结束时，重新播放视频
+            if (event.event_type === ChatEventType.CONVERSATION_MESSAGE_COMPLETED && videoRef.current) {
+                videoRef.current.currentTime = 0;
+                videoRef.current.play().catch(e => console.error('视频播放失败', e));
+            }
+        });
+    };
+
+    // 处理连接
+    const handleConnect = async () => {
+        try {
+            if (!clientRef.current) {
+                await initClient();
+            }
+            await clientRef.current?.connect();
+            setIsConnected(true);
+            message.success('口语练习已成功开始！');
+            
+            // 连接成功后延迟0.5秒播放视频
+            setTimeout(() => {
+                if (videoRef.current) {
+                    videoRef.current.play().catch(e => console.error('视频播放失败', e));
+                }
+            }, 1000);
+        } catch (error) {
+            console.error(error);
+            if (error instanceof RealtimeAPIError) {
+                switch (error.code) {
+                    case RealtimeError.CREATE_ROOM_ERROR:
+                        message.error(`创建房间失败: ${error.message}`);
+                        break;
+                    case RealtimeError.CONNECTION_ERROR:
+                        message.error(`加入房间失败: ${error.message}`);
+                        break;
+                    case RealtimeError.DEVICE_ACCESS_ERROR:
+                        message.error(`获取设备失败: ${error.message}`);
+                        break;
+                    default:
+                        message.error(`连接错误: ${error.message}`);
+                }
+            } else {
+                message.error('连接错误：' + error);
+            }
+        }
+    };
+
+    // 处理打断
+    const handleInterrupt = () => {
+        try {
+            clientRef.current?.interrupt();
+            message.success('已成功打断AI考官！');
+        } catch (error) {
+            message.error('打断失败：' + error);
+        }
+    };
+
+    // 处理断开连接
+    const handleDisconnect = () => {
+        try {
+            clientRef.current?.disconnect();
+            clientRef.current?.clearEventHandlers();
+            clientRef.current = null;
+            setIsConnected(false);
+            message.success('口语练习已成功结束！');
+            setShowAISummary(true); // 显示 AI 总结界面
+        } catch (error) {
+            message.error('断开失败：' + error);
+        }
+    };
+
+    // 切换麦克风状态
+    const toggleMicrophone = async () => {
+        try {
+            await clientRef.current?.setAudioEnable(!audioEnabled);
+            setAudioEnabled(!audioEnabled);
+            message.success(audioEnabled ? '麦克风已关闭！' : '麦克风已开启！');
+        } catch (error) {
+            message.error('切换麦克风状态失败：' + error);
+        }
+    };
+
+    // AI总结模态框
+    const AISummaryModal = () => (
+        <Modal
+            title="本次口语练习 AI 总结"
+            open={showAISummary}
+            onCancel={() => setShowAISummary(false)}
+            onOk={() => setShowAISummary(false)}
+            width={600}
         >
-          <List
-            dataSource={messageList}
-            style={{
-              height: '100%',
-              overflowY: 'auto',
-              padding: '16px 0'
-            }}
-            renderItem={(message, index) => (
-              <List.Item
-                key={message.id || index}
-                style={{
-                  padding: '16px 24px',
-                  margin: '0 16px 12px',
-                  borderRadius: 8,
-                  backgroundColor: '#fff',
-                  boxShadow: '0 2px 6px rgba(0,0,0,0.05)',
-                  transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                  cursor: 'pointer',
-                  ':hover': {
-                    transform: 'translateY(-2px)',
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
-                  }
-                }}
-              >
-                <Space align="start" size={16}>
-                  <div style={{
-                    width: 32,
-                    height: 32,
-                    borderRadius: '50%',
-                    backgroundColor: index % 2 ? '#1890ff' : '#52c41a',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}>
-                    {index % 2 ? (
-                      <UserOutlined style={{ color: '#fff', fontSize: 16 }} />
-                    ) : (
-                      <RobotOutlined style={{ color: '#fff', fontSize: 16 }} />
-                    )}
-                  </div>
-                  <div style={{
-                    flex: 1,
-                    color: '#333',
-                    lineHeight: 1.6,
-                    fontSize: 15,
-                    whiteSpace: 'pre-wrap'
-                  }}>
-                    {message.content}
-                    <div style={{
-                      marginTop: 8,
-                      color: '#666',
-                      fontSize: 12,
-                      display: 'flex',
-                      justifyContent: 'space-between'
-                    }}>
-                      <span>{message.time || '刚刚'}</span>
-                      <span>{message.duration || '0s'}</span>
-                    </div>
-                  </div>
+            <Card title="评分总结">
+                <p>语法得分：{aiSummaryData.grammarScore}</p>
+                <p>词汇得分：{aiSummaryData.vocabularyScore}</p>
+                <p>流利度得分：{aiSummaryData.fluencyScore}</p>
+                <p>发音得分：{aiSummaryData.pronunciationScore}</p>
+            </Card>
+            <Card title="总体建议">
+                <p>{aiSummaryData.overallSuggestions}</p>
+            </Card>
+        </Modal>
+    );
+
+    return (
+        <div style={{
+            padding: '24px 5%',
+            minHeight: '100vh',
+            backgroundColor: '#f5f5f5',
+            boxSizing: 'border-box'
+        }}>
+            {/* 操作控制区 */}
+            <div style={{
+                marginBottom: 32,
+                padding: 24,
+                backgroundColor: '#ffffff',
+                borderRadius: 12,
+                boxShadow: '0 4px 12px rgba(0,0,0,0.08)'
+            }}>
+                <Space
+                    direction="horizontal"
+                    size="middle"
+                    style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        flexWrap: 'wrap',
+                        rowGap: 16
+                    }}
+                >
+                    <Button
+                        type="primary"
+                        size="large"
+                        icon={<VideoCameraAddOutlined />}
+                        disabled={isConnected || isConnecting}
+                        onClick={() => {
+                            setIsConnecting(true);
+                            handleConnect().finally(() => {
+                                setIsConnecting(false);
+                            });
+                        }}
+                        style={{
+                            minWidth: 160,
+                            height: 48,
+                            fontSize: 16,
+                            borderRadius: 8
+                        }}
+                    >
+                        {isConnecting? <LoadingOutlined spin /> : '开始口语练习'}
+                    </Button>
+
+                    <Button
+                        danger
+                        size="large"
+                        icon={<StopOutlined />}
+                        disabled={!isConnected}
+                        onClick={handleDisconnect}
+                        style={{
+                            minWidth: 120,
+                            height: 48,
+                            fontSize: 16,
+                            borderRadius: 8
+                        }}
+                    >
+                        结束口语练习
+                    </Button>
+
+                    <Button
+                        size="large"
+                        icon={audioEnabled? <SoundOutlined /> : <MutedOutlined />}
+                        disabled={!isConnected}
+                        onClick={toggleMicrophone}
+                        style={{
+                            minWidth: 140,
+                            height: 48,
+                            fontSize: 16,
+                            borderRadius: 8
+                        }}
+                    >
+                        {audioEnabled? '关闭麦克风' : '开启麦克风'}
+                    </Button>
+
+                    <Button
+                        size="large"
+                        icon={<NotificationOutlined />}
+                        disabled={!isConnected}
+                        onClick={handleInterrupt}
+                        style={{
+                            minWidth: 140,
+                            height: 48,
+                            fontSize: 16,
+                            borderRadius: 8
+                        }}
+                    >
+                        打断AI考官
+                    </Button>
                 </Space>
-              </List.Item>
-            )}
-          />
-        </Card>
-      </Col>
-    </Row>
-  </div>
-);
+            </div>
 
+            {/* 主内容区 */}
+            <Row gutter={32} style={{ marginBottom: 24 }}>
+                {/* 视频展示区 */}
+                <Col xs={24} lg={16}>
+                    <Card
+                        title={<span style={{ fontSize: 18 }}><VideoCameraOutlined /> 实时AI雅思口语交流</span>}
+                        headStyle={{
+                            padding: '0 24px',
+                            height: 64,
+                            borderBottom: '2px solid #f0f0f0',
+                            borderRadius: '12px 12px 0 0'
+                        }}
+                        bodyStyle={{
+                            padding: 24,
+                            minHeight: 480  // 移除固定高度计算
+                        }}
+                        >
+                        <div style={{
+                            width: '100%',
+                            position: 'relative',
+                            paddingTop: '56.25%', // 16:9比例
+                            backgroundColor: isConnected ? '#000' : '#000',
+                            borderRadius: 8,
+                            overflow: 'hidden'
+                        }}>
+                            {isConnected ? (
+                                <video
+                                    ref={videoRef}
+                                    autoPlay
+                                    muted
+                                    style={{
+                                        position: 'absolute',
+                                        top: 0,
+                                        left: 0,
+                                        width: '100%',
+                                        height: '100%',
+                                        objectFit: 'cover'
+                                    }}
+                                    onError={(e) => console.error('视频加载失败', e)}
+                                >
+                                    <source src="/videos/placeholder.mp4" type="video/mp4" />
+                                </video>
+                            ) : (
+                                <div style={{
+                                    position: 'absolute',
+                                    top: 0,
+                                    left: 0,
+                                    width: '100%',
+                                    height: '100%',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    color: '#fff',
+                                    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                                    zIndex: 1
+                                }}>
+                                    <LaptopOutlined style={{ fontSize: 64, marginBottom: 20 }} />
+                                    <div style={{ fontSize: 20, fontWeight: 500, marginBottom: 12 }}>雅思AI口语练习</div>
+                                    <div style={{ fontSize: 16, opacity: 0.9 }}>请通过上方按钮进行操控</div>
+                                </div>
+                            )}
+                        </div>
+                    </Card>
+                </Col>
+
+                {/* 对话记录区 */}
+                <Col xs={24} lg={8}>
+                    <Card
+                        title={<span style={{ fontSize: 18 }}><MessageOutlined /> 对话记录</span>}
+                        headStyle={{
+                            padding: '0 24px',
+                            height: 64,
+                            borderBottom: '2px solid #f0f0f0',
+                            borderRadius: '12px 12px 0 0'
+                        }}
+                        bodyStyle={{
+                            padding: 0,
+                            height: 'calc(80vh - 200px)',
+                            minHeight: 480
+                        }}
+                        style={{
+                            borderRadius: 12,
+                            boxShadow: '0 4px 12px rgba(0,0,0,0.08)'
+                        }}
+                    >
+                        <List
+                            dataSource={messageList}
+                            renderItem={(message, index) => (
+                                <List.Item
+                                    key={index}
+                                    style={{ 
+                                        justifyContent: !message.isAI ? 'flex-end' : 'flex-start',
+                                        padding: '8px 0'
+                                    }}
+                                >
+                                    <div 
+                                        style={{
+                                            maxWidth: '80%',
+                                            padding: '12px 16px',
+                                            borderRadius: !message.isAI ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
+                                            background: !message.isAI ? '#1890ff' : '#f5f5f5',
+                                            color: !message.isAI ? 'white' : 'rgba(0,0,0,.85)',
+                                            boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+                                            transition: 'all 0.3s ease',
+                                            transform: 'translateY(0)',
+                                            opacity: 1
+                                        }}
+                                    >
+                                        <div style={{ 
+                                            fontSize: 12, 
+                                            marginBottom: 4,
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: 6
+                                        }}>
+                                            {!message.isAI ? '👤' : '🤖'}
+                                            <span style={{ fontWeight: 500 }}>
+                                                {!message.isAI ? '用户' : 'AI助手'}
+                                            </span>
+                                        </div>
+                                        <div style={{ lineHeight: 1.6, fontSize: 14 }}>
+                                            {message.content}
+                                        </div>
+                                    </div>
+                                </List.Item>
+                            )}
+                        />
+                    </Card>
+                </Col>
+            </Row>
+            <AISummaryModal />
+        </div>
+    );
 }
 
 export default SpeakingPractice;

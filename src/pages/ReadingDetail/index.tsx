@@ -1,8 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { Card, Spin, message, Segmented, Tabs, Tag } from 'antd';
+import { Card, Spin, message, Segmented, Tabs, Tag, theme } from 'antd';
 import supabase from '@/supabaseClient';
 import { PageContainer } from '@ant-design/pro-layout';
+import {
+  BulbOutlined,
+  CheckCircleFilled,
+  ClockCircleOutlined,
+  CloseCircleFilled,
+  FileTextOutlined
+} from '@ant-design/icons';
+import './HistoryDetail.less';
 
 interface ArticleGroup {
   id: string;
@@ -51,6 +59,7 @@ const HistoryDetailPage: React.FC = () => {
   const [articles, setArticles] = useState<ReadingArticle[]>([]);
   const [questions, setQuestions] = useState<EnhancedQuestion[]>([]);
   const [activeArticleId, setActiveArticleId] = useState<string>();
+  const { token } = theme.useToken();
 
   // 获取用户ID
   const [userId, setUserId] = useState<string>();
@@ -130,102 +139,122 @@ const HistoryDetailPage: React.FC = () => {
     <PageContainer
       header={{
         title: groupInfo?.group_name || '题目详情',
-        breadcrumb: {}
+        breadcrumb: {},
+        style: { background: token.colorBgContainer }
       }}
       footer={false}
+      className="history-detail-container"
     >
-      <div style={{
-        display: 'flex',
-        flexDirection: 'column',
-        height: 'calc(100vh - 64px)', // 减去头部高度
-        position: 'relative'
-      }}>
-        {/* 上半部分 - 可滚动内容区 */}
-        <div style={{
-          flex: 1,
-          overflow: 'auto',
-          padding: 24,
-          marginBottom: 8
-        }}>
-          <Card className="mb-4" title="基本信息">
-            <p className="text-gray-600">{groupInfo?.description}</p>
-            <p className="text-gray-500 text-sm mt-2">
-              完成时间：{new Date(timestamp!).toLocaleString()}
-            </p>
+      <div className="layout-container">
+        {/* 左侧文章区 */}
+        <div className="article-pane">
+          <Card
+            title="基本信息"
+            bordered={false}
+            headStyle={{ fontSize: 16, borderBottom: 0 }}
+            className="info-card"
+          >
+            <div className="meta-info">
+              <Tag color="geekblue">文章组</Tag>
+              <span className="description">{groupInfo?.description}</span>
+              <div className="timestamp">
+                <ClockCircleOutlined />
+                <span>{new Date(timestamp!).toLocaleString()}</span>
+              </div>
+            </div>
           </Card>
           <Segmented
             options={articles.map(a => ({
-              label: a.title,
+              label: (
+                <div className="segment-label">
+                  <FileTextOutlined />
+                  <span>{a.title}</span>
+                </div>
+              ),
               value: a.id
             }))}
             value={activeArticleId}
             onChange={v => setActiveArticleId(v as string)}
-            className="mb-4"
+            className="article-switcher"
           />
-          <Card title="文章内容" style={{ minHeight: 600 }}>
-            {activeArticle?.content.split('\n').map((para, i) => (
-              <p key={i} className="mb-4 indent-8 text-justify">{para}</p>
-            ))}
+          <Card
+            title={activeArticle?.title}
+            bordered={false}
+            headStyle={{
+              fontSize: 18,
+              padding: '0 24px',
+              borderBottom: `1px solid ${token.colorBorderSecondary}`
+            }}
+            className="article-card"
+          >
+            <div className="article-content">
+              {activeArticle?.content.split('\n').map((para, i) => (
+                <p key={i} className="paragraph">{para}</p>
+              ))}
+            </div>
           </Card>
         </div>
-        {/* 下半部分 - 固定答题结果区 */}
-        <div style={{
-          background: '#fff',
-          padding: 24,
-          borderTop: '1px solid #e8e8e8',
-          boxShadow: '0 -2px 8px rgba(0, 0, 0, 0.05)',
-          position: 'sticky',
-          bottom: 0,
-          zIndex: 1,
-          height: '30vh',
-          overflow: 'auto'
-        }}>
-          <Card title="答题结果分析" bodyStyle={{ padding: 0 }}>
+        {/* 右侧答题结果区 */}
+        <div className="result-pane">
+          <Card
+            title="答题分析"
+            bordered={false}
+            headStyle={{
+              fontSize: 18,
+              padding: '0 24px',
+              borderBottom: `1px solid ${token.colorBorderSecondary}`
+            }}
+            className="analysis-card"
+          >
             <Tabs
               tabPosition="left"
+              tabBarStyle={{ width: 80 }}
               items={currentQuestions.map((q, i) => ({
                 label: (
-                  <span style={{ color: q.isCorrect ? '#52c41a' : '#ff4d4f' }}>
-                    Q{i + 1}
-                  </span>
+                  <div className={`tab-label ${q.isCorrect ? 'correct' : 'wrong'}`}>
+                    {q.isCorrect ? <CheckCircleFilled /> : <CloseCircleFilled />}
+                    <span>Q{i+1}</span>
+                  </div>
                 ),
                 key: q.id,
                 children: (
-                  <div className="p-4">
-                    <div className="mb-4">
-                      <Tag color={q.isCorrect ? 'green' : 'red'}>
-                        {q.isCorrect ? '正确' : '错误'}
+                  <div className="question-detail">
+                    <div className="status-tag">
+                      <Tag color={q.isCorrect ? 'success' : 'error'}>
+                        {q.isCorrect ? '正确' : '错误'}（第{q.paragraph_ref}段）
                       </Tag>
-                      <span className="ml-2 text-gray-500">（第{q.paragraph_ref}段）</span>
                     </div>
 
-                    <p className="font-medium mb-2">{q.question_text}</p>
-                    <div className="mb-4">
-                      {q.options?.map((opt, j) => (
-                        <div key={j} className="my-1">
-                          <Tag color={
-                            q.correct_answers.values.includes(String.fromCharCode(65 + j))
-                              ? 'green' : 'default'
-                          }>
-                            {String.fromCharCode(65 + j)}. {opt}
-                          </Tag>
+                    <h3 className="question-title">{q.question_text}</h3>
+
+                    <div className="options-grid">
+                      {q.options?.map((opt, j) => {
+                        const isCorrect = q.correct_answers.values.includes(String.fromCharCode(65 + j));
+                        const isUserAnswer = Array.isArray(q.userAnswer)
+                          ? q.userAnswer.includes(String.fromCharCode(65 + j))
+                          : q.userAnswer === String.fromCharCode(65 + j);
+
+                        return (
+                          <div
+                            key={j}
+                            className={`option ${isCorrect ? 'correct' : ''} ${isUserAnswer ? 'user-choice' : ''}`}
+                          >
+                            <span className="option-letter">{String.fromCharCode(65 + j)}.</span>
+                            <span className="option-text">{opt}</span>
+                            {isCorrect && <CheckCircleFilled className="correct-icon" />}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {q.explanation && (
+                      <div className="explanation">
+                        <div className="explanation-header">
+                          <BulbOutlined />
+                          <h4>题目解析</h4>
                         </div>
-                      ))}
-                    </div>
-                    <div className="bg-blue-50 p-3 rounded">
-                      <p className="text-blue-800">
-                        <span className="font-medium">你的答案：</span>
-                        {Array.isArray(q.userAnswer)
-                          ? q.userAnswer.join(', ')
-                          : q.userAnswer}
-                      </p>
-                      {q.explanation && (
-                        <p className="mt-2 text-blue-800">
-                          <span className="font-medium">解析：</span>
-                          {q.explanation}
-                        </p>
-                      )}
-                    </div>
+                        <p>{q.explanation}</p>
+                      </div>
+                    )}
                   </div>
                 )
               }))}

@@ -1,0 +1,193 @@
+@import "@umijs/max/node_modules/antd/lib/style/default";
+
+.test-page-container {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: #f8f9fa;
+
+  .test-header {
+    padding: 16px 24px;
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+
+    .article-switcher {
+      width: 100%;
+
+      .article-tab {
+        display: flex;
+        align-items: center;
+        padding: 8px 16px;
+
+        .article-meta {
+          margin-left: 12px;
+
+          .title {
+            font-weight: 500;
+            color: @heading-color;
+          }
+
+          .difficulty {
+            display: block;
+            font-size: 12px;
+            color: @text-color-secondary;
+
+            .anticon {
+              color: #ffc53d;
+              margin-right: 2px;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  .test-main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    padding: 24px;
+    overflow: hidden;
+
+    @media (max-width: @screen-lg) {
+      grid-template-columns: 1fr;
+    }
+
+    .article-section {
+      height: 100%;
+      overflow-y: auto;
+
+      .article-card {
+        border-radius: 12px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+
+        .card-header {
+          font-size: 16px;
+          font-weight: 500;
+
+          .anticon {
+            margin-right: 8px;
+            color: @primary-color;
+          }
+        }
+
+        .article-content {
+          line-height: 1.8;
+          color: @text-color;
+
+          .paragraph {
+            margin-bottom: 1.5em;
+            text-indent: 2em;
+            text-align: justify;
+          }
+        }
+      }
+    }
+
+    .question-section {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      height: 100%;
+      overflow-y: auto;
+
+      .question-nav {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 16px;
+        background: #fff;
+        border-radius: 8px;
+
+        .nav-button {
+          width: 40px;
+          height: 40px;
+          border: 1px solid @border-color-split;
+          box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+      }
+
+      .question-card {
+        border-radius: 8px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+
+        .question-title {
+          display: flex;
+          align-items: center;
+          font-size: 15px;
+
+          .anticon {
+            margin-right: 8px;
+            color: @primary-color;
+          }
+
+          .paragraph-ref {
+            margin-left: 12px;
+            font-size: 12px;
+          }
+        }
+
+        .options-group {
+          width: 100%;
+
+          &.grid-options {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+
+            @media (max-width: @screen-sm) {
+              grid-template-columns: 1fr;
+            }
+          }
+
+          .option-card {
+            display: flex;
+            align-items: center;
+            padding: 12px 16px;
+            border-radius: 6px;
+            border: 1px solid @border-color-split;
+            transition: all 0.2s;
+            margin: 0;
+
+            &:hover {
+              border-color: @primary-3;
+              box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+            }
+
+            .option-letter {
+              font-weight: 500;
+              margin-right: 8px;
+              color: @primary-color;
+            }
+
+            .option-text {
+              color: @text-color;
+            }
+
+            &.ant-checkbox-wrapper-checked,
+            &.ant-radio-wrapper-checked {
+              border-color: @primary-color;
+              background: @primary-1;
+            }
+          }
+        }
+      }
+
+      .submit-button {
+        align-self: center;
+        padding: 0 40px;
+        height: 48px;
+        font-size: 16px;
+        background: linear-gradient(135deg, @primary-color, @primary-5);
+        border: none;
+        transition: all 0.3s;
+
+        &:hover {
+          opacity: 0.9;
+          transform: translateY(-2px);
+        }
+      }
+    }
+  }
+}

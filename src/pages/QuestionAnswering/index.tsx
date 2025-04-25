@@ -109,6 +109,11 @@ const TestPage: React.FC = () => {
     setCurrentQuestionIndex(0); // 切换文章时重置到第一题
   };
 
+   const getQuestionStatus = (questionId: string) => {
+    const compoundKey = `${activeArticleId}_${questionId}`;
+    return userAnswers[compoundKey] ? 'answered' : 'unanswered';
+  };
+
   // 题目导航处理
   const handleQuestionNavigate = (direction: 'prev' | 'next') => {
     setCurrentQuestionIndex(prev => {

@@ -1,9 +1,13 @@
-// src/pages/ReadingHistory/index.tsx
-import React, { useState, useEffect } from 'react';
-import { Card, List, Button, Spin, message, Descriptions } from 'antd';
+import React, { useState, useEffect } from'react';
+import { Card, List, Button, Spin, message, Flex, Tag, Typography, theme } from 'antd';
 import { Link, useModel } from 'umi';
 import supabase from '@/supabaseClient';
 import dayjs from 'dayjs';
+import { ClockCircleOutlined, ReadOutlined } from "@ant-design/icons";
+import "./index.less"
+
+const { useToken } = theme;
+const { Title, Text } = Typography;
 
 interface GroupedResponse {
   created_at: string;
@@ -17,104 +21,177 @@ interface ReadingGroup {
   description: string;
 }
 
-const ReadingHistory: React.FC = () => {
+const Index: React.FC = () => {
   const { initialState } = useModel('@@initialState');
   const [loading, setLoading] = useState(true);
   const [groups, setGroups] = useState<ReadingGroup[]>([]);
   const [responses, setResponses] = useState<GroupedResponse[]>([]);
+  const { token } = useToken();
 
-  // 获取用户历史记录
   useEffect(() => {
     const fetchHistory = async () => {
       try {
         const userId = initialState?.currentUser?.id;
         if (!userId) return;
 
-        // 获取用户所有阅读记录
-        const { data: responsesData } = await supabase
-          .from('user_responses_reading')
-          .select('created_at, article_groups')
-          .eq('user_id', userId)
-          .order('created_at', { ascending: false });
+        const { data: responsesData, error } = await supabase
+         .from('user_responses_reading')
+         .select('created_at, article_groups')
+         .eq('user_id', userId)
+         .order('created_at', { ascending: false });
 
-        if (!responsesData) return;
+        if (error) throw error;
+        if (!responsesData?.length) return;
 
-        // 按时间分组
         const grouped = responsesData.reduce((acc, curr) => {
           const key = curr.created_at;
-          if (!acc[key]) {
-            acc[key] = {
-              created_at: key,
-              article_groups: curr.article_groups,
-              count: 0
-            };
-          }
-          acc[key].count++;
+          acc[key] = {
+            created_at: key,
+            article_groups: curr.article_groups,
+            count: (acc[key]?.count || 0) + 1
+          };
           return acc;
         }, {} as Record<string, GroupedResponse>);
 
         const groupValues = Object.values(grouped);
-        const groupIds = [
-  ...new Set(
-    groupValues
-      .map(g => g.article_groups)
-      // 过滤无效值并转换类型
-      .filter(id => id !== null && !isNaN(Number(id)))
-      .map(id => Number(id))
-  )
-];
+        const groupIds = Array.from(
+          new Set(
+            groupValues
+             .map(g => g.article_groups)
+             .filter(id => id!== null && Number.isInteger(id))
+             .map(Number)
+          )
+        );
 
-        // 获取文章组信息
-        const { data: groupsData } = await supabase
-          .from('reading_groups')
-          .select('id, group_name, description')
-          .in('id', groupIds);
+        // 处理空ID数组情况
+        const { data: groupsData } = groupIds.length > 0
+         ? await supabase
+              .from('reading_groups')
+              .select('id, group_name, description')
+              .in('id', groupIds)
+          : { data: [] };
 
-        if (groupsData) {
-          setGroups(groupsData);
-          setResponses(groupValues);
-        }
+        setGroups(groupsData || []);
+        setResponses(groupValues);
       } catch (error) {
         message.error('数据加载失败');
+        console.error('Error fetching history:', error);
       } finally {
         setLoading(false);
       }
     };
 
     fetchHistory();
-  }, [initialState]);
+  }, [initialState?.currentUser?.id]);  // 优化依赖项
 
   return (
-    <Spin spinning={loading}>
-      <Card title="历史做题记录" bordered={false}>
-        <List
-          itemLayout="horizontal"
-          dataSource={responses}
-          renderItem={(item) => {
-            const group = groups.find(g => g.id === item.article_groups);
-            return (
-              <List.Item>
-                <Descriptions column={3} className="w-full">
-                  <Descriptions.Item label="测试时间">
-                    {dayjs(item.created_at).format('YYYY-MM-DD HH:mm')}
-                  </Descriptions.Item>
-                  <Descriptions.Item label="文章组">
-                    {group?.group_name || '未知组'}
-                  </Descriptions.Item>
-                  <Descriptions.Item label="题目数量">
-                    {item.count}
-                  </Descriptions.Item>
-                </Descriptions>
-                <Link to={`/reading/detail/${group?.id}?time=${item.created_at}`}>
-                  <Button type="primary">查看详情</Button>
-                </Link>
-              </List.Item>
-            );
-          }}
-        />
+    <div className="reading-history-container" style={{
+      minHeight: '100vh',
+      padding: 24,
+      background: '#f0f2f5',
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center'
+    }}>
+      <Card
+        style={{
+          width: '100%',
+          maxWidth: 800,
+          borderRadius: 16,
+          boxShadow: '0 4px 12px rgba(0,0,0,0.08)'
+        }}
+        title={
+          <Flex align="center" gap={8}>
+            <ReadOutlined style={{ fontSize: 20, color: token.colorPrimary }} />
+            <Title level={4} style={{ margin: 0 }}>做题历史记录</Title>
+          </Flex>
+        }
+        bordered={false}
+        headStyle={{
+          borderBottom: `1px solid ${token.colorBorderSecondary}`,
+          padding: `${token.paddingSM}px ${token.paddingLG}px`
+        }}
+      >
+        <Spin spinning={loading} tip="加载历史记录中...">
+          <List
+            itemLayout="vertical"
+            dataSource={responses}
+            rowKey={(item) => `${item.created_at}_${item.article_groups}`}
+            renderItem={(item) => {
+              const group = groups.find(g => g.id === item.article_groups);
+              return (
+                <List.Item style={{
+                  padding: '20px 0',
+                  borderBottom: '1px solid #e8e8e8'
+                }}>
+                  <Flex justify="space-between" align="center" style={{
+                    width: '100%'
+                  }}>
+                    <div style={{
+                      display: 'flex',
+                      flexDirection: 'column'
+                    }}>
+                      <Flex align="center" gap={8} style={{
+                        marginBottom: 8
+                      }}>
+                        <Tag style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 4,
+                          backgroundColor: '#f0f9ff',
+                          color: '#1890ff',
+                          padding: '4px 8px',
+                          borderRadius: 4
+                        }}>
+                          <ClockCircleOutlined />
+                          {dayjs(item.created_at).format('YYYY-MM-DD HH:mm')}
+                        </Tag>
+                        <Text style={{
+                          fontSize: 16,
+                          fontWeight: 600
+                        }}>
+                          {group?.group_name || '未知组'}
+                        </Text>
+                      </Flex>
+                      <Flex gap={16} style={{
+                        fontSize: 14
+                      }}>
+                        <Text>
+                          完成题目: <span style={{
+                            fontWeight: 600
+                          }}>{item.count}道</span>
+                        </Text>
+                        <Text>
+                          难度: <Tag color="gold" style={{
+                            fontWeight: 600
+                          }}>中等</Tag>
+                        </Text>
+                      </Flex>
+                    </div>
+                    <Link to={`/reading/detail/${group?.id}?time=${item.created_at}`}>
+                      <Button style={{
+                        backgroundColor: '#1890ff',
+                        color: 'white',
+                        border: 'none',
+                        padding: '8px 16px',
+                        borderRadius: 4,
+                        transition: 'background-color 0.3s'
+                      }}
+                      >
+                        查看详情
+                      </Button>
+                    </Link>
+                  </Flex>
+                </List.Item>
+              );
+            }}
+            split={false}
+            locale={{ emptyText: "暂无历史记录" }}
+          />
+        </Spin>
       </Card>
-    </Spin>
+    </div>
   );
 };
 
-export default ReadingHistory;
+export default Index;

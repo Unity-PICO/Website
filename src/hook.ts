@@ -1,7 +1,9 @@
-export const useTokenWithPat = () => {
-  // 替换成你的 PAT
-  const token =  process.env.CHATBOT_TOKEN;
+const useTokenWithPat = () => {
+  const getToken = () =>
+    'pat_Iw7tpUVM656Gg7V7F60KMJkKtUJoT3oGv8w7FPofwrHZKX4GmDXXQIT6arPZnuqg';
   return {
-    getToken: () => token
+    getToken,
   };
 };
+
+export { useTokenWithPat };

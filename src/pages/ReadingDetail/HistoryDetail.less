@@ -1,0 +1,153 @@
+.history-detail-container {
+  .layout-container {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    height: calc(100vh - 88px);
+    padding: 24px;
+
+    @media (max-width: 1200px) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .article-pane {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    height: 100%;
+    overflow-y: auto;
+  }
+
+  .result-pane {
+    height: 100%;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  }
+
+  .info-card {
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+
+    .meta-info {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+
+      .timestamp {
+        color: rgba(0, 0, 0, 0.45);
+        font-size: 12px;
+      }
+    }
+  }
+
+  .article-switcher {
+    padding: 12px;
+    background: #f8f9fa;
+    border-radius: 8px;
+
+    .segment-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 12px;
+    }
+  }
+
+  .article-card {
+    border-radius: 12px;
+    flex: 1;
+
+    .article-content {
+      line-height: 1.8;
+      font-size: 15px;
+      color: rgba(0, 0, 0, 0.85);
+
+      .paragraph {
+        margin-bottom: 1.2em;
+        &:last-child {
+          margin-bottom: 0;
+        }
+      }
+    }
+  }
+
+  .analysis-card {
+    height: 100%;
+    border-radius: 12px;
+
+    .tab-label {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px;
+      transition: all 0.2s;
+
+      &.correct {
+        color: #52c41a;
+      }
+      &.wrong {
+        color: #ff4d4f;
+      }
+
+      &:hover {
+        background: #f8f9fa;
+      }
+    }
+
+    .question-detail {
+      padding: 16px;
+
+      .question-title {
+        margin: 16px 0;
+        font-size: 16px;
+        color: rgba(0, 0, 0, 0.85);
+      }
+
+      .options-grid {
+        display: grid;
+        gap: 8px;
+
+        .option {
+          position: relative;
+          padding: 12px;
+          border-radius: 6px;
+          border: 1px solid #f0f0f0;
+          transition: all 0.2s;
+
+          &.correct {
+            background: #f6ffed;
+            border-color: #b7eb8f;
+          }
+
+          &.user-choice {
+            border: 2px solid #1890ff;
+          }
+
+          .correct-icon {
+            position: absolute;
+            right: 12px;
+            color: #52c41a;
+          }
+        }
+      }
+
+      .explanation {
+        margin-top: 24px;
+        padding: 16px;
+        background: #f8f9fa;
+        border-radius: 6px;
+
+        &-header {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          margin-bottom: 8px;
+          color: rgba(0, 0, 0, 0.85);
+        }
+      }
+    }
+  }
+}

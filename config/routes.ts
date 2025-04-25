@@ -40,26 +40,26 @@ export default [
   },
   {
     path:'/reading_selection',
-    component: './GroupSelection',
+    component: './GroupSelection/index',
     name:"阅读练习",
     icon:'ReadOutlined',
   },
   {
     path:'/reading/:groupId',
-    component:'./QuestionAnswering',
+    component:'./QuestionAnswering/index',
     name:"阅读回答",
     hideInMenu:true,
   },
   {
     path: '/reading/history',
     name: '阅读历史',
-    component: './ReadingHistory',
+    component: './ReadingHistory/index',
     icon:'ReadOutlined',
   },
   {
     path: '/reading/detail/:groupId',
     name: '详情',
-    component: './ReadingDetail',
+    component: './ReadingDetail/index',
     hideInMenu: true
   },
   {
@@ -105,6 +105,11 @@ export default [
     path: '/admin',
     name: '管理后台',
     component: './admin',
+  },
+  {
+    path:'/testpage',
+    component: './testspeaking',
+    name:"测试页面",
   },
   {
     path: '*',

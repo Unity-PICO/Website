@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { List, Card, Button, Modal, Tag, Skeleton } from 'antd';
-import { RocketOutlined, TeamOutlined } from '@ant-design/icons';
+import { RocketOutlined, HistoryOutlined } from '@ant-design/icons';
 import supabase from '@/supabaseClient';
 import './GroupSelection.less'; // 新建样式文件
 
@@ -50,7 +50,7 @@ const GroupSelection: React.FC = () => {
       <h2 className="page-title">选择题目组 <RocketOutlined /></h2>
 
       {loading ? (
-        <Skeleton active paragraph={{ rows: 4 }} />
+        <Skeleton active paragraph={{ rows: 10 }} style={{ width: '100%', maxWidth: 800 }} />
       ) : (
         <List
           grid={{
@@ -83,7 +83,7 @@ const GroupSelection: React.FC = () => {
                   <p className="description">{group.description}</p>
                   <div className="meta-info">
                     <span className="member-count">
-                      <TeamOutlined /> {group.member_count || 0}人参与
+                      <HistoryOutlined /> 做过 {group.member_count || 0} 次
                     </span>
                   </div>
                 </div>
@@ -94,7 +94,7 @@ const GroupSelection: React.FC = () => {
                   onClick={() => handleGroupSelect(group.id)}
                   block
                 >
-                  立即加入
+                  立即开始
                 </Button>
               </Card>
             </List.Item>

@@ -5,6 +5,7 @@ import { history } from 'umi';
 import supabase from '@/supabaseClient';
 import { Tag } from 'antd';
 import moment from 'moment';
+import "./index.less"
 
 interface Essay {
   id: string;
@@ -71,6 +72,7 @@ const EssayList = () => {
   ];
 
   return (
+  <div className="essay-list-container">
     <ProTable<Essay>
       columns={columns}
       request={async (params = {}, sort) => {
@@ -79,14 +81,12 @@ const EssayList = () => {
           .select('id, question_id, title, status, created_at')
           .eq('user_id', currentUserId);
 
-        // 添加排序
         if (sort?.created_at) {
           query = query.order('created_at', {
             ascending: sort.created_at === 'asc'
           });
         }
 
-        // 添加过滤
         if (params.status) {
           query = query.in('status', params.status as string[]);
         }
@@ -101,11 +101,26 @@ const EssayList = () => {
       }}
       rowKey="id"
       search={false}
-      pagination={{
-        pageSize: 10
+      toolbar={{
+        title: '我的作文列表',
+        settings: []
       }}
+      options={{
+        fullScreen: false,
+        reload: true,
+        setting: false
+      }}
+      pagination={{
+        pageSize: 10,
+        showSizeChanger: false
+      }}
+      bordered
+      rowClassName="essay-table-row"
+      className="modern-table"
+      headerTitle={false}
     />
-  );
+  </div>
+);
 };
 
 export default EssayList;

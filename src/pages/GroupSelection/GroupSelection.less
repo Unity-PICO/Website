@@ -1,0 +1,75 @@
+.group-selection-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px;
+
+  .page-title {
+    color: #1890ff;
+    font-size: 24px;
+    margin-bottom: 32px;
+    text-align: center;
+
+    .anticon {
+      margin-left: 8px;
+    }
+  }
+
+  .group-card {
+    border-radius: 12px;
+    overflow: hidden;
+    transition: transform 0.3s, box-shadow 0.3s;
+
+    &:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+    }
+
+    .card-header {
+      background: linear-gradient(135deg, #1890ff 0%, #2db7f5 100%);
+      padding: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+
+      .group-name {
+        color: white;
+        font-size: 18px;
+        font-weight: 500;
+      }
+    }
+
+    .card-content {
+      padding: 16px;
+      min-height: 160px;
+
+      .description {
+        color: #666;
+        line-height: 1.6;
+        margin-bottom: 12px;
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+
+      .meta-info {
+        border-top: 1px solid #f0f0f0;
+        padding-top: 12px;
+        color: #8c8c8c;
+        font-size: 12px;
+      }
+    }
+
+    .select-button {
+      background: linear-gradient(135deg, #1890ff 0%, #2db7f5 100%);
+      border: none;
+      font-weight: 500;
+      transition: all 0.3s;
+
+      &:hover {
+        opacity: 0.9;
+        transform: scale(0.98);
+      }
+    }
+  }
+}

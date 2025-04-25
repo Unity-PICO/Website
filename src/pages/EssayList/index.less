@@ -1,0 +1,67 @@
+// src/pages/EssayList/index.less
+.essay-list-container {
+  padding: 24px;
+  background: #f5f7fa;
+  min-height: 100vh;
+
+  .modern-table {
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+
+    .ant-pro-table {
+      margin: 0;
+    }
+
+    .ant-table-thead > tr > th {
+      background: #f8f9fb;
+      font-weight: 600;
+      color: #2c3e50;
+      border-bottom: 2px solid #f0f2f5;
+    }
+
+    .essay-table-row {
+      transition: background 0.2s;
+
+      &:hover {
+        background: #f8fafc !important;
+      }
+    }
+
+    .monospace-id {
+      font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+      color: #64748b;
+    }
+
+    .essay-title {
+      font-weight: 500;
+      color: #1e293b;
+    }
+
+    .time-cell {
+      display: flex;
+      flex-direction: column;
+
+      .time-text {
+        color: #94a3b8;
+        font-size: 0.85em;
+      }
+    }
+
+    .action-button {
+      color: #3b82f6;
+      display: flex;
+      align-items: center;
+      padding: 0;
+
+      &:hover {
+        color: #2563eb;
+      }
+
+      .anticon {
+        margin-left: 4px;
+        font-size: 0.9em;
+      }
+    }
+  }
+}

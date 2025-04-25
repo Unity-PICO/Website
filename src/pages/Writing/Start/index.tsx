@@ -1,213 +1,285 @@
-import { PageContainer } from '@ant-design/pro-components';
+import { PageContainer, ProCard } from '@ant-design/pro-components';
 import { useParams, useModel, history } from 'umi';
 import { useState, useEffect, useCallback } from 'react';
 import supabase from '@/supabaseClient';
-import {Button, Spin, Form, Card, Typography, Input} from 'antd';
+import { Button, Spin, Form, Typography, Input, message, Progress } from 'antd';
 import { debounce } from 'lodash-es';
 import sanitizeHtml from 'sanitize-html';
+import { HighlightOutlined, SaveOutlined, RocketOutlined } from '@ant-design/icons';
+import { motion, AnimatePresence } from 'framer-motion';
+
 const { Title } = Typography;
 const { TextArea } = Input;
 
-// 安全配置
 const sanitizeOptions = {
-  allowedTags: ['b', 'i', 'u', 'em', 'strong', 'p', 'br'],
-  allowedAttributes: {}
+    allowedTags: ['b', 'i', 'u', 'em','strong', 'p', 'br'],
+    allowedAttributes: {}
 };
 
+const cardVariants = {
+    hidden: { opacity: 0, y: 20 },
+    visible: { opacity: 1, y: 0 }
+};
 
 export default () => {
-  const { id: questionId } = useParams();
-  const { initialState } = useModel('@@initialState');
-  const [question, setQuestion] = useState<any>(null);
-  const [content, setContent] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [form] = Form.useForm();
-  const [autoSaving, setAutoSaving] = useState(false);
+    const { id: questionId } = useParams();
+    const { initialState } = useModel('@@initialState');
+    const [question, setQuestion] = useState<any>(null);
+    const [content, setContent] = useState('');
+    const [loading, setLoading] = useState(true);
+    const [submitting, setSubmitting] = useState(false);
+    const [form] = Form.useForm();
+    const [autoSaving, setAutoSaving] = useState(false);
 
-  // 获取题目详情（优化错误处理）
-  useEffect(() => {
-    const fetchQuestion = async () => {
-      try {
-        const { data, error } = await supabase
-          .from('writing_questions')
-          .select('*')
-          .eq('id', questionId)
-          .single();
+    useEffect(() => {
+        const fetchQuestion = async () => {
+            try {
+                const { data, error } = await supabase
+                   .from('writing_questions')
+                   .select('*')
+                   .eq('id', questionId)
+                   .single();
 
-        if (error) throw error;
+                if (error) throw error;
 
-        setQuestion({
-          ...data,
-          safeContent: sanitizeHtml(data.content, sanitizeOptions)
-        });
-      } catch (error) {
-        message.error('题目加载失败: ' + error.message);
-        history.replace('/writing-pool');
-      } finally {
-        setLoading(false);
-      }
+                setQuestion({
+                    ...data,
+                    safeContent: sanitizeHtml(data.content, sanitizeOptions)
+                });
+            } catch (error) {
+                message.error('题目加载失败:'+ error.message);
+                history.replace('/writing-pool');
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchQuestion();
+    }, [questionId]);
+
+    const autoSaveDraft = useCallback(debounce(async (content) => {
+        try {
+            const { data: { user } } = await supabase.auth.getUser();
+            setAutoSaving(true);
+            await supabase
+               .from('essay_drafts')
+               .upsert({
+                    content,
+                    question_id: questionId,
+                    updated_at: new Date().toISOString(),
+                    user_id: user?.id
+                });
+        } finally {
+            setAutoSaving(false);
+        }
+    }, 3000), [questionId]);
+
+    const handleContentChange = (newContent: string) => {
+        const cleanContent = newContent
+           .replace(/<script.*?>.*?<\/script>/gi, '')
+           .replace(/on\w+=".*?"/gi, '');
+        setContent(cleanContent);
+        autoSaveDraft(cleanContent);
     };
 
-    fetchQuestion();
-  }, [questionId]);
+    const handleSubmit = async () => {
+        try {
+            await form.validateFields();
+            const { data: { user } } = await supabase.auth.getUser();
+            if (!user) throw new Error('用户未登录');
 
-  // 自动保存草稿（带防抖）
-  const autoSaveDraft = useCallback(debounce(async (content) => {
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      setAutoSaving(true);
-      await supabase
-        .from('essay_drafts')
-        .upsert({
-          content,
-          question_id: questionId,
-          updated_at: new Date().toISOString(),
-          user_id:user?.id
-        });
-    } finally {
-      setAutoSaving(false);
-    }
-  }, 3000), [questionId]);
-
-  // 输入处理（带安全过滤）
-  const handleContentChange = (newContent: string) => {
-    const cleanContent = newContent
-      .replace(/<script.*?>.*?<\/script>/gi, '')
-      .replace(/on\w+=".*?"/gi, '');
-    setContent(cleanContent);
-    autoSaveDraft(cleanContent);
-  };
-
-  // 提交处理
-const handleSubmit = async () => {
-  try {
-    await form.validateFields();
-    const user = initialState?.currentUser;
-    if (!user) throw new Error('用户未登录');
-
-    // 检查内容有效性
-    if (content.length < 50 || content.length > 5000) {
-      throw new Error('内容长度需在50-5000字符之间');
-    }
-
-    // 提交到数据库
-    const { data: essayData, error: insertError } = await supabase
-      .from('essays')
-      .insert([{
-        user_id: user.id,
-        question_id: questionId,
-        writing_topic: question.content, // 添加题目
-        content: sanitizeHtml(content, sanitizeOptions),
-        status: 'processing',
-        ai_feedback: {}
-      }])
-      .select('id')
-      .single();
-
-    if (insertError) throw insertError;
-
-    // 调用AI批改服务
-    const { error: aiError } = await supabase.functions.invoke('coze-grading', {
-      body: {
-        essay_id: essayData.id,
-        content: content,
-        question: question.content,
-        user_id: user.id
-      }
-    });
-
-    if (aiError) throw aiError;
-
-    message.success('已提交AI批改，预计需要30秒完成处理');
-
-    // 启动轮询检查
-    const pollInterval = setInterval(async () => {
-      const { data, error } = await supabase
-        .from('essays')
-        .select('status, ai_feedback')
-        .eq('id', essayData.id)
-        .single();
-
-      if (!error) {
-        switch (data.status) {
-          case 'completed':
-            clearInterval(pollInterval);
-            message.success('批改完成！');
-            history.push(`/essay/${essayData.id}`);
-            break;
-          case 'failed':
-            clearInterval(pollInterval);
-            message.error(`批改失败: ${data.ai_feedback?.error}`);
-            break;
+            if (content.length < 50 || content.length > 5000) {
+                throw new Error('内容长度需在50 - 5000字符之间');
+            }
+            
+            setSubmitting(true);
+            message.loading('正在提交AI批改，请稍候...');
+            
+            // 准备API调用参数
+            const workflowParams = {
+                parameters: {
+                    deep: "true",
+                    zhuti: question?.title || '',
+                    content: content,
+                    image: question?.image_path ? supabase.storage
+                        .from('questions')
+                        .getPublicUrl(question.image_path).data.publicUrl : ''
+                },
+                workflow_id: "7496073482062397494"
+            };
+            
+            // 调用Coze API工作流
+            try {
+                const response = await fetch('https://api.coze.cn/v1/workflow/run', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': 'Bearer pat_BNylRrQwQDq7GfyRDOLM9XyjQwRYTyLj5Cj6WLCKTWEEg5McW1GSZhBbdTrvqduo',
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(workflowParams)
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`API请求失败: ${response.status}`);
+                }
+                
+                const result = await response.json();
+                
+                // 保存到essays表
+                const timestamp = new Date().toISOString();
+                const { error } = await supabase
+                    .from('essays')
+                    .insert({
+                        question_id: questionId,
+                        user_id: user.id,
+                        title: '雅思作文训练',
+                        content: content,
+                        ai_feedback: result.data,
+                        created_at: timestamp,
+                        updated_at: timestamp
+                    });
+                
+                if (error) throw error;
+                
+                message.success('作文批改完成！');
+                history.push('/writing-history'); // 假设有一个历史记录页面
+            } catch (apiError) {
+                console.error('API Error:', apiError);
+                message.error(`API调用失败: ${apiError.message}`);
+                throw apiError;
+            }
+        } catch (error) {
+            message.error(`提交失败: ${error.message}`);
+            console.error('Submission Error:', error);
+        } finally {
+            setSubmitting(false);
         }
-      }
-    }, 3000); // 每3秒检查一次
+    };
 
-    // 设置超时（3分钟）
-    setTimeout(() => {
-      clearInterval(pollInterval);
-      message.warning('批改超时，请稍后手动刷新');
-    }, 180000);
+    if (loading) return <Spin tip="加载题目中..." />;
 
-  } catch (error) {
-    message.error(`提交失败: ${error.message}`);
-    console.error('Submission Error:', error);
-  }
-};
-
-  if (loading) return <Spin tip="加载题目中..." />;
-
-  return (
-    <PageContainer
-      title={`写作练习 - ${question?.type}`}
-      onBack={() => history.back()}
-      loading={autoSaving}
-      loadingTip="自动保存中..."
-    >
-      <Card
-        title="写作题目"
-        bordered={false}
-        headStyle={{ fontSize: '18px', fontWeight: 600 }}
-      >
-        <div dangerouslySetInnerHTML={{ __html: question.safeContent }} />
-        {question.image_path && (
-          <img
-            src={supabase.storage
-              .from('questions')
-              .getPublicUrl(question.image_path).data.publicUrl}
-            alt="题目配图"
-            style={{ marginTop: 16, maxWidth: '100%' }}
-          />
-        )}
-      </Card>
-      <Form form={form} style={{ marginTop: 24 }}>
-        <Form.Item
-          name="content"
-          rules={[
-            { required: true, message: '请输入作文内容' },
-            { max: 5000, message: '作文长度不能超过5000字符' },
-            { min: 50, message: '内容过短，最少需要50字符' }
-          ]}
+    return (
+        <PageContainer
+            title={
+                <div className="flex items-center gap-2">
+                    <HighlightOutlined className="text-blue-500 text-xl" />
+                    <span className="text-2xl font-bold text-gray-800">
+                        写作练习 - {question?.type}
+                    </span>
+                </div>
+            }
+            onBack={() => history.back()}
+            loading={autoSaving}
+            loadingTip={
+                <div className="flex items-center gap-2">
+                    <Progress
+                        type="circle"
+                        percent={50}
+                        width={20}
+                        showInfo={false}
+                        strokeColor="#1890ff"
+                    />
+                    <span>正在自动保存...</span>
+                </div>
+            }
+            header={{
+                style: {
+                    background: 'linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%)',
+                    borderRadius: 12,
+                    marginBottom: 24
+                }
+            }}
         >
-          <TextArea
-            autoSize={{ minRows: 10 }}
-            placeholder="在此输入您的作文..."
-            onChange={(e) => handleContentChange(e.target.value)}
-            style={{ fontSize: 16, padding: 12 }}
-          />
-        </Form.Item>
-      </Form>
-      <div style={{ textAlign: 'right', marginTop: 24 }}>
-        <Button
-          type="primary"
-          size="large"
-          onClick={handleSubmit}
-          style={{ width: 200 }}
-          disabled={content.length < 50}
-        >
-          提交作文
-        </Button>
-      </div>
-    </PageContainer>
-  );
+            <AnimatePresence>
+                <motion.div
+                    initial="hidden"
+                    animate="visible"
+                    variants={cardVariants}
+                    transition={{ duration: 0.3 }}
+                >
+                    <ProCard
+                        title={
+                            <div className="flex items-center gap-2">
+                                <span className="text-lg font-semibold">📝 写作题目</span>
+                                <div className="h-px bg-gradient-to-r from-transparent via-blue-200 to-transparent flex-1" />
+                            </div>
+                        }
+                        bordered
+                        headStyle={{ border: 'none' }}
+                        bodyStyle={{ padding: '24px 32px' }}
+                        className="shadow-lg hover:shadow-xl transition-shadow"
+                    >
+                        <div
+                            className="prose max-w-none text-gray-700"
+                            dangerouslySetInnerHTML={{ __html: question?.safeContent }}
+                        />
+                        {question?.image_path && (
+                            <img
+                                src={supabase.storage
+                                   .from('questions')
+                                   .getPublicUrl(question.image_path).data.publicUrl}
+                                alt="题目配图"
+                                className="mt-4 max-w-full rounded-lg"
+                            />
+                        )}
+                    </ProCard>
+                </motion.div>
+            </AnimatePresence>
+
+            <AnimatePresence>
+                <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ delay: 0.2 }}
+                >
+                    <Form form={form} className="mt-8">
+                        <div className="flex justify-between items-center mb-4">
+                            <div className="flex items-center gap-2 text-sm text-gray-500">
+                                <SaveOutlined />
+                                <span>实时自动保存</span>
+                            </div>
+                        </div>
+
+                        <Form.Item
+                            name="content"
+                            rules={[
+                                { required: true, message: '请输入作文内容' },
+                                { max: 5000, message: '作文长度不能超过5000字符' },
+                                { min: 50, message: '内容过短，最少需要50字符' }
+                            ]}
+                        >
+                            <TextArea
+                                autoSize={{ minRows: 12 }}
+                                placeholder="在此输入您的作文..."
+                                onChange={(e) => handleContentChange(e.target.value)}
+                                className="rounded-lg border-gray-200 hover:border-blue-300 focus:border-blue-500 shadow-sm px-4 py-3 text-base transition-all"
+                                style={{ lineHeight: 1.8 }}
+                            />
+                        </Form.Item>
+                    </Form>
+
+                    <div className="flex justify-end gap-4 mt-8">
+                        <Button
+                            size="large"
+                            className="h-12 px-6 rounded-lg border-blue-500 text-blue-500 hover:bg-blue-50 transition-all"
+                            onClick={() => history.back()}
+                        >
+                            返回题库
+                        </Button>
+                        <Button
+                            type="primary"
+                            size="large"
+                            icon={<RocketOutlined />}
+                            onClick={handleSubmit}
+                            className="h-12 px-8 rounded-lg bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 transition-all shadow-lg hover:shadow-xl"
+                            loading={submitting}
+                            disabled={content.length < 50 || submitting}
+                        >
+                            <span className="font-semibold">提交AI批改</span>
+                        </Button>
+                    </div>
+                </motion.div>
+            </AnimatePresence>
+        </PageContainer>
+    );
 };

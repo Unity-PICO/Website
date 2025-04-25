@@ -1,0 +1,115 @@
+// 定义一些 Ant Design 风格的颜色变量
+@primary-color: #1890ff;
+@secondary-color: #f0f9ff;
+@border-color: #e8e8e8;
+@background-color: #f0f2f5;
+@text-color: rgba(0, 0, 0, 0.85);
+@text-secondary-color: rgba(0, 0, 0, 0.65);
+
+.reading-history-container {
+  min-height: 100vh;
+  padding: 24px;
+  background-color: @background-color;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  .ant-card {
+    width: 100%;
+    max-width: 800px;
+    border-radius: 16px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    border: none;
+
+    .ant-card-head {
+      border-bottom: 1px solid @border-color;
+      padding: 12px 24px;
+
+      .anticon {
+        font-size: 20px;
+        color: @primary-color;
+      }
+
+      .ant-typography {
+        margin: 0;
+      }
+    }
+
+    .ant-spin {
+      .ant-list {
+        .ant-list-item {
+          padding: 20px 0;
+          border-bottom: 1px solid @border-color;
+
+          .ant-flex {
+            width: 100%;
+
+            &:first-child {
+              flex-direction: column;
+
+              .ant-flex {
+                &:first-child {
+                  margin-bottom: 8px;
+
+                  .ant-tag {
+                    display: flex;
+                    align-items: center;
+                    gap: 4px;
+                    background-color: @secondary-color;
+                    color: @primary-color;
+                    padding: 4px 8px;
+                    border-radius: 4px;
+                  }
+
+                  .ant-typography {
+                    font-size: 16px;
+                    font-weight: 600;
+                    color: @text-color;
+                  }
+                }
+
+                &:last-child {
+                  gap: 16px;
+                  font-size: 14px;
+
+                  .ant-typography {
+                    color: @text-secondary-color;
+
+                    span {
+                      font-weight: 600;
+                      color: @text-color;
+                    }
+
+                    .ant-tag {
+                      font-weight: 600;
+                      color: @text-color;
+                    }
+                  }
+                }
+              }
+            }
+
+            &:last-child {
+              .ant-btn {
+                background-color: @primary-color;
+                color: white;
+                border: none;
+                padding: 8px 16px;
+                border-radius: 4px;
+                transition: background-color 0.3s;
+
+                &:hover {
+                  background-color: darken(@primary-color, 10%);
+                }
+              }
+            }
+          }
+        }
+
+        .ant-list-empty-text {
+          color: @text-secondary-color;
+        }
+      }
+    }
+  }
+}
