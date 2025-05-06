@@ -112,6 +112,11 @@ export default [
     name:"测试页面",
   },
   {
+    path: '/word-import',
+    name: '导入单词',
+    component: './WordImportPage',
+  },
+  {
     path: '*',
     layout: false,
     component: './404',
