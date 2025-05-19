@@ -99,21 +99,30 @@ export default () => {
             const workflowParams = {
                 parameters: {
                     deep: "true",
-                    zhuti: question?.title || '',
+                    zhuti: question?.content || '',
                     content: content,
-                    image: question?.image_path ? supabase.storage
+                    images: question?.image_path ? supabase.storage
                         .from('questions')
                         .getPublicUrl(question.image_path).data.publicUrl : ''
                 },
                 workflow_id: "7496073482062397494"
             };
+
+            // 调试日志
+            console.log('提交参数:', {
+                ...workflowParams,
+                parameters: {
+                    ...workflowParams.parameters,
+                    content: content.substring(0, 50) + '...' // 截断长文本
+                }
+            });
             
             // 调用Coze API工作流
             try {
                 const response = await fetch('https://api.coze.cn/v1/workflow/run', {
                     method: 'POST',
                     headers: {
-                        'Authorization': 'Bearer pat_BNylRrQwQDq7GfyRDOLM9XyjQwRYTyLj5Cj6WLCKTWEEg5McW1GSZhBbdTrvqduo',
+                        'Authorization': 'Bearer pat_BNylRrQwQDq7GfyRDOLM9XyjQwRYTyLj5Cj6WLCKTWEEg5McW1GSZhBbdTrvqduo', 
                         'Content-Type': 'application/json'
                     },
                     body: JSON.stringify(workflowParams)
@@ -124,10 +133,12 @@ export default () => {
                 }
                 
                 const result = await response.json();
+console.log('原始API响应:', JSON.parse(JSON.stringify(result)));
                 
                 // 保存到essays表
                 const timestamp = new Date().toISOString();
-                const { error } = await supabase
+                console.log('解析后的反馈数据:', result.data);
+const { error } = await supabase
                     .from('essays')
                     .insert({
                         question_id: questionId,
@@ -142,7 +153,7 @@ export default () => {
                 if (error) throw error;
                 
                 message.success('作文批改完成！');
-                history.push('/writing-history'); // 假设有一个历史记录页面
+                history.push('/'); // 假设有一个历史记录页面
             } catch (apiError) {
                 console.error('API Error:', apiError);
                 message.error(`API调用失败: ${apiError.message}`);
