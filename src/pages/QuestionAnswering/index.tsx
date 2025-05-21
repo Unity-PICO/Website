@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from'react';
-import {Card, Button, Radio, Checkbox, Tabs, Spin, message, Segmented} from 'antd';
+import {Card, Button, Radio, Checkbox, Tabs, Spin, message, Segmented, Input} from 'antd';
 import type { TabsProps } from 'antd';
 import { useParams } from'react-router-dom';
 import supabase from '@/supabaseClient';
@@ -146,10 +146,14 @@ const TestPage: React.FC = () => {
       const correctAnswers = question.correct_answers.values;
 
       // 转换答案为标准化格式
-      const userResponse = Array.isArray(userAnswer) ?
-        userAnswer.sort() :
-        [userAnswer || ''];
-      const correctResponse = correctAnswers.sort();
+      const userResponse = currentQuestion.question_type === 'fill_in_blank' 
+        ? [userAnswer || ''] 
+        : Array.isArray(userAnswer) 
+          ? userAnswer.sort() 
+          : [userAnswer || ''];
+      const correctResponse = currentQuestion.question_type === 'fill_in_blank'
+        ? correctAnswers
+        : correctAnswers.sort();
 
       return {
         user_id: userId,
@@ -273,7 +277,14 @@ const TestPage: React.FC = () => {
                 className="shadow-sm"
               >
                 <p className="font-medium mb-4">{currentQuestion.question_text}</p>
-                {currentQuestion.question_type === 'multiple_choice' ? (
+                {currentQuestion.question_type === 'fill_in_blank' ? (
+                  <Input
+                    placeholder="请输入答案"
+                    value={getCurrentAnswer() as string || ''}
+                    onChange={e => handleAnswer(currentQuestion.id, e.target.value)}
+                    style={{ width: '100%' }}
+                  />
+                ) : currentQuestion.question_type === 'multiple_choice' ? (
                   <Checkbox.Group
                     options={currentQuestion.options.map((o, i) => ({
                       label: `${String.fromCharCode(65 + i)}. ${o}`,
