@@ -133,12 +133,12 @@ export default () => {
                 }
                 
                 const result = await response.json();
-console.log('原始API响应:', JSON.parse(JSON.stringify(result)));
+                console.log('原始API响应:', JSON.parse(JSON.stringify(result)));
                 
                 // 保存到essays表
                 const timestamp = new Date().toISOString();
                 console.log('解析后的反馈数据:', result.data);
-const { error } = await supabase
+                const { error } = await supabase
                     .from('essays')
                     .insert({
                         question_id: questionId,

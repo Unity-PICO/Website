@@ -98,7 +98,7 @@ const WordSpelling: React.FC = () => {
         },
         {
           headers: {
-            "Authorization": "Bearer pat_Iw7tpUVM656Gg7V7F60KMJkKtUJoT3oGv8w7FPofwrHZKX4GmDXXQIT6arPZnuqg",
+            "Authorization": "Bearer pat_2zpERMryul7HEZoZ7JeJ5MFNFKxo7WHI1P3nJ8XqapuKH7uVRppL7rCtEfg3StHa",
             "Content-Type": "application/json"
           },
           responseType: 'arraybuffer' // 接收二进制数据

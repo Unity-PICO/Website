@@ -117,6 +117,11 @@ export default [
     component: './WordImportPage',
   },
   {
+    path: '/synonym-discrimination',
+    name: '近义词辨析',
+    component: './SynonymDiscriminationPage',
+  },
+  {
     path: '*',
     layout: false,
     component: './404',
