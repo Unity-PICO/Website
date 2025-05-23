@@ -150,7 +150,8 @@ export default [
   {
     path: '/synonym-discrimination',
     name: '近义词辨析',
-    component: './SynonymDiscriminationPage',
+    component: './SynonymDiscrimination',
+    icon: 'BookOutlined',
   },
   {
     path: '*',

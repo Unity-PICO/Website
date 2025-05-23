@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { Card, Spin, message, Segmented, Tabs, Tag, theme } from 'antd';
+import type { TabsProps } from 'antd';
 import supabase from '@/supabaseClient';
 import { PageContainer } from '@ant-design/pro-layout';
 import {
@@ -229,7 +230,7 @@ const HistoryDetailPage: React.FC = () => {
 
                     <div className="options-grid">
                       {q.options?.map((opt, j) => {
-                        const isCorrect = q.correct_answers.values.includes(String.fromCharCode(65 + j));
+                        const isCorrect = q.correct_answers?.values?.includes(String.fromCharCode(65 + j)) ?? false;
                         const isUserAnswer = Array.isArray(q.userAnswer)
                           ? q.userAnswer.includes(String.fromCharCode(65 + j))
                           : q.userAnswer === String.fromCharCode(65 + j);

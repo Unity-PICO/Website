@@ -76,7 +76,7 @@ const AssignmentList: React.FC = () => {
   const calculateProgress = (assignment: Assignment) => {
     const tasks = assignment.content;
     let totalProgress = 0;
-    let totalTasks = tasks.length;
+    let validTasks = 0;
 
     tasks.forEach(task => {
       const records = learningRecords.filter(record => {
@@ -85,44 +85,69 @@ const AssignmentList: React.FC = () => {
         return recordDate.isBefore(dueDate) || recordDate.isSame(dueDate);
       });
 
+      let taskProgress = 0;
+      let isValidTask = false;
+
       switch (task.type) {
         case 'vocabulary':
           const wordCount = parseInt(task.content.wordCount?.toString() || '0');
-          const completedWords = records
-            .filter(r => r.module_type === 'vocabulary')
-            .reduce((sum, r) => sum + parseInt(r.activity), 0);
-          totalProgress += (completedWords / wordCount) * 100;
+          if (wordCount > 0) {
+            const completedWords = records
+              .filter(r => r.module_type === 'vocabulary')
+              .reduce((sum, r) => sum + parseInt(r.activity), 0);
+            taskProgress = Math.min(Math.round((completedWords / wordCount) * 100), 100);
+            isValidTask = true;
+          }
           break;
 
         case 'reading':
           const readingQuestions = task.content.readingQuestions || [];
-          const completedReadings = records
-            .filter(r => r.module_type === 'reading')
-            .map(r => r.activity);
-          const uniqueCompletedReadings = new Set(completedReadings);
-          totalProgress += (uniqueCompletedReadings.size / readingQuestions.length) * 100;
+          if (readingQuestions.length > 0) {
+            const completedReadings = records
+              .filter(r => r.module_type === 'reading')
+              .map(r => r.activity);
+            const completedSpecifiedReadings = readingQuestions.filter(qId => 
+              completedReadings.includes(qId.toString())
+            );
+            taskProgress = Math.min(Math.round((completedSpecifiedReadings.length / readingQuestions.length) * 100), 100);
+            isValidTask = true;
+          }
           break;
 
         case 'writing':
           const writingQuestions = task.content.writingQuestions || [];
-          const completedWritings = records
-            .filter(r => r.module_type === 'writing')
-            .map(r => r.activity);
-          const uniqueCompletedWritings = new Set(completedWritings);
-          totalProgress += (uniqueCompletedWritings.size / writingQuestions.length) * 100;
+          if (writingQuestions.length > 0) {
+            const completedWritings = records
+              .filter(r => r.module_type === 'writing')
+              .map(r => r.activity);
+            const completedSpecifiedWritings = writingQuestions.filter(qId => 
+              completedWritings.includes(qId.toString())
+            );
+            taskProgress = Math.min(Math.round((completedSpecifiedWritings.length / writingQuestions.length) * 100), 100);
+            isValidTask = true;
+          }
           break;
 
         case 'speaking':
           const practiceCount = task.content.practiceCount || 0;
-          const completedPractices = records
-            .filter(r => r.module_type === 'speaking')
-            .length;
-          totalProgress += (completedPractices / practiceCount) * 100;
+          if (practiceCount > 0) {
+            const completedPractices = records
+              .filter(r => r.module_type === 'speaking')
+              .length;
+            taskProgress = Math.min(Math.round((completedPractices / practiceCount) * 100), 100);
+            isValidTask = true;
+          }
           break;
+      }
+
+      if (isValidTask) {
+        totalProgress += taskProgress;
+        validTasks++;
       }
     });
 
-    return Math.min(Math.round(totalProgress / totalTasks), 100);
+    if (validTasks === 0) return 0;
+    return Math.min(Math.round(totalProgress / validTasks), 100);
   };
 
   const getStatus = (assignment: Assignment) => {

@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Card, Button, Typography, Space, message } from 'antd';
+import { Card, Button, Typography, Space, message, Spin } from 'antd';
 import { ProCard, ProDescriptions } from '@ant-design/pro-components';
-import supabase from '../supabaseClient';
+import { LoadingOutlined } from '@ant-design/icons';
+import supabase from '@/supabaseClient';
 import { CozeAPI, ChatEventType } from '@coze/api';
+import './style.less';
 
 const { Title, Text } = Typography;
 
@@ -168,8 +170,14 @@ const SynonymDiscriminationPage: React.FC = () => {
   // 页面加载中显示加载状态
   if (isLoading) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
-        <ProCard loading />
+      <div className="loading-container">
+        <Spin 
+          indicator={<LoadingOutlined style={{ fontSize: 48 }} spin />} 
+          tip="正在加载题目..."
+        />
+        <div className="loading-text">
+          <Text type="secondary">正在分析单词的近义词和易混淆词...</Text>
+        </div>
       </div>
     );
   }
@@ -181,18 +189,20 @@ const SynonymDiscriminationPage: React.FC = () => {
 
   // 题目单词加载成功时显示题目
   return (
-    <div>
+    <div className="synonym-page">
       <ProCard style={{ padding: 24, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
         {/* 题目词汇 */}
-        <Title level={2} style={{ textAlign: 'center', width: '100%', marginBottom: 40 }}>{questionWord.word}</Title>
+        <div className="question-word-container">
+          <Title level={2} className="question-word">{questionWord.word}</Title>
+        </div>
         {/* 仅在用户选择选项后显示原单词解析信息 */}
         {selectedOption !== null && (
-          <>
+          <div className="word-info-container">
             <Text style={{ fontSize: 14, display: 'block', marginBottom: 4 }}>音标: {questionWord.phonetic}</Text>
             <Text style={{ fontSize: 14, display: 'block', marginBottom: 4 }}>词性: {questionWord.part_of_speech}</Text>
             <Text style={{ fontSize: 14, display: 'block', marginBottom: 4 }}>释义: {questionWord.definition}</Text>
             <Text style={{ fontSize: 14, display: 'block', marginBottom: 40 }}>例句: {questionWord.examples}</Text>
-          </>
+          </div>
         )}
         <Title level={2} style={{ marginBottom: 200 }}></Title>
         {/* 选项 */}
@@ -201,44 +211,46 @@ const SynonymDiscriminationPage: React.FC = () => {
           style={{ width: '100%', alignItems: 'center' }}
           size={20}
         >
-          {options.map((option) => {
+          {options.map((option, index) => {
             const isCorrect = option.word === correctAnswer;
             const isSelected = option.word === selectedOption;
-            const backgroundColor = isSelected ? (isCorrect ? '#52c41a' : '#ff4d4f') : '#f0f2f5'; // 默认背景色
-            const color = isSelected ? 'white' : '#333'; // 默认文字颜色
-            const borderColor = isSelected ? (isCorrect ? '#52c41a' : '#ff4d4f') : '#d9d9d9'; // 默认边框颜色
+            const backgroundColor = isSelected ? (isCorrect ? '#52c41a' : '#ff4d4f') : '#f0f2f5';
+            const color = isSelected ? 'white' : '#333';
+            const borderColor = isSelected ? (isCorrect ? '#52c41a' : '#ff4d4f') : '#d9d9d9';
             
             return (
               <Button
-                // key={option.word}
+                key={option.word}
+                className="option-button"
                 style={{
                   backgroundColor,
                   color,
-                  width: 800, // 接近全屏宽度
-                  minHeight: 80, // 最小高度
-                  height: 'auto', // 动态高度
+                  width: 800,
+                  minHeight: 80,
+                  height: 'auto',
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'center',
                   alignItems: 'center',
-                  fontSize: 14, // 增大选项单词字体大小
+                  fontSize: 14,
                   whiteSpace: 'normal',
                   wordWrap: 'break-word',
-                  border: `2px solid ${borderColor}`, // 添加边框
-                  borderRadius: 8, // 圆角边框
-                  boxShadow: '0 2px 8px rgba(0, 0, 0, 0.1)', // 添加阴影
-                  transition: 'all 0.3s ease', // 添加过渡效果
-                  padding: '16px' // 增加内边距
+                  border: `2px solid ${borderColor}`,
+                  borderRadius: 8,
+                  boxShadow: '0 2px 8px rgba(0, 0, 0, 0.1)',
+                  transition: 'all 0.3s ease',
+                  padding: '16px',
+                  animationDelay: `${index * 0.1}s`
                 }}
                 onClick={() => setSelectedOption(option.word)}
                 disabled={selectedOption !== null}
               >
                 <Text style={{ fontSize: 24, textAlign: 'center', width: '100%' }}>{option.word}</Text>
                 {selectedOption !== null && (
-                  <>
+                  <div className="option-details">
                     <Text style={{ fontSize: 14, marginTop: 8, textAlign: 'center', width: '100%' }}>{option.phonetic}</Text>
                     <Text style={{ fontSize: 14, marginTop: 4, textAlign: 'center', width: '100%' }}>{option.definition}</Text>
-                  </>
+                  </div>
                 )}
               </Button>
             );
@@ -247,8 +259,9 @@ const SynonymDiscriminationPage: React.FC = () => {
         <br/><br/>
         <Button
           type="primary"
+          className="next-button"
           style={{
-            width: 800, // 让“下一题”按钮接近全屏宽度
+            width: 800,
             height: 80,
             fontSize: 24
           }}

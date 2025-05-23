@@ -43,13 +43,25 @@ const Index: React.FC = () => {
         if (error) throw error;
         if (!responsesData?.length) return;
 
+        // 按时间窗口分组
         const grouped = responsesData.reduce((acc, curr) => {
-          const key = curr.created_at;
-          acc[key] = {
-            created_at: key,
-            article_groups: curr.article_groups,
-            count: (acc[key]?.count || 0) + 1
-          };
+          // 找到最近的时间窗口
+          const timeWindow = Object.keys(acc).find(key => {
+            const timeDiff = Math.abs(dayjs(curr.created_at).diff(dayjs(key), 'second'));
+            return timeDiff <= 10; // 10秒时间窗口
+          });
+
+          if (timeWindow) {
+            // 如果找到时间窗口，添加到该窗口
+            acc[timeWindow].count += 1;
+          } else {
+            // 如果没有找到时间窗口，创建新的
+            acc[curr.created_at] = {
+              created_at: curr.created_at,
+              article_groups: curr.article_groups,
+              count: 1
+            };
+          }
           return acc;
         }, {} as Record<string, GroupedResponse>);
 
@@ -82,7 +94,7 @@ const Index: React.FC = () => {
     };
 
     fetchHistory();
-  }, [initialState?.currentUser?.id]);  // 优化依赖项
+  }, [initialState?.currentUser?.id]);
 
   return (
     <div className="reading-history-container" style={{
@@ -161,11 +173,11 @@ const Index: React.FC = () => {
                             fontWeight: 600
                           }}>{item.count}道</span>
                         </Text>
-                        <Text>
+                        {/* <Text>
                           难度: <Tag color="gold" style={{
                             fontWeight: 600
                           }}>中等</Tag>
-                        </Text>
+                        </Text> */}
                       </Flex>
                     </div>
                     <Link to={`/reading/detail/${group?.id}?time=${item.created_at}`}>

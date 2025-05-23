@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Button, message, Row, Col, Progress, Card, Typography, Space, Skeleton, Modal, List } from 'antd';
+import { Button, message, Row, Col, Progress, Card, Typography, Space, Skeleton, Modal, List, Select } from 'antd';
 import { SoundOutlined, LeftOutlined, RightOutlined, CloseCircleOutlined } from '@ant-design/icons';
 import supabase from '../supabaseClient';
 import axios from 'axios';
@@ -33,6 +33,17 @@ type Word = {
   list_id: number;
 };
 
+interface WordList {
+  id: number;
+  name: string;
+  description: string;
+}
+
+interface WordListResponse {
+  wordlist_id: number;
+  wordlists: WordList;
+}
+
 const WordSpelling: React.FC = () => {
   const [wordCount, setWordCount] = useState(5);
   const [currentWordIndex, setCurrentWordIndex] = useState(0);
@@ -54,10 +65,52 @@ const WordSpelling: React.FC = () => {
     definition: string;
   }>>([]);
   const [isErrorBookVisible, setIsErrorBookVisible] = useState(false);
+  const [wordLists, setWordLists] = useState<WordList[]>([]);
+  const [selectedWordList, setSelectedWordList] = useState<number | null>(null);
 
-  // 获取单词列表
+  // 获取用户可用的单词表列表
+  useEffect(() => {
+    const fetchWordLists = async () => {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return;
+
+        // 1. 先获取用户的wordlist_id列表
+        const { data: userWordlistsData, error: userWordlistsError } = await supabase
+          .from('user_wordlists')
+          .select('wordlist_id')
+          .eq('user_id', user.id);
+
+        if (userWordlistsError) throw userWordlistsError;
+        if (!userWordlistsData?.length) return;
+
+        // 2. 获取所有wordlist_id对应的详细信息
+        const wordlistIds = userWordlistsData.map(item => item.wordlist_id);
+        const { data: wordlistsData, error: wordlistsError } = await supabase
+          .from('wordlist')
+          .select('id, name, description')
+          .in('id', wordlistIds);
+
+        if (wordlistsError) throw wordlistsError;
+
+        setWordLists(wordlistsData || []);
+        if (wordlistsData && wordlistsData.length > 0) {
+          setSelectedWordList(wordlistsData[0].id);
+        }
+      } catch (error) {
+        console.error('获取单词表失败:', error);
+        message.error('获取单词表失败');
+      }
+    };
+
+    fetchWordLists();
+  }, []);
+
+  // 修改获取单词列表的函数，添加单词表筛选
   useEffect(() => {
     const fetchWords = async () => {
+      if (!selectedWordList) return;
+      
       const { data: { user } } = await supabase.auth.getUser();
       setIsLoading(true);
       try {
@@ -65,14 +118,14 @@ const WordSpelling: React.FC = () => {
         const { data: settings } = await supabase
           .from('user_settings')
           .select('target_words')
-          .eq('user_id', user.id)
+          .eq('user_id', user?.id)
           .single();
 
         // 获取学习进度
         const { data: progress, error: progressError } = await supabase
           .from('user_progress_new')
           .select('last_word_id')
-          .eq('user_id', user.id);
+          .eq('user_id', user?.id);
           
         if (progressError) {
           console.error('获取学习进度错误:', progressError);
@@ -80,36 +133,24 @@ const WordSpelling: React.FC = () => {
         
         const lastWordId = progress && progress.length > 0 ? progress[0].last_word_id : 0;
 
-        // 获取用户单词本
-        const { data: userWordlistsData, error: userWordlistsError } = await supabase
-          .from('user_wordlists')
-          .select('wordlist_id')
-          .eq('user_id', user.id);
-
-        if (userWordlistsError) throw userWordlistsError;
-
-        // 提取所有的 wordlist_id
-        const wordlistIds = userWordlistsData.map(item => item.wordlist_id);
-
-        // 第二步：从 words 表中提取 id 为 wordlist_id 的单词
+        // 从指定单词表获取单词
         const { data: wordsData, error: wordsError } = await supabase
           .from('words')
-          .select('id, word, phonetic, definition, examples')
-          .in('list_id', wordlistIds)
+          .select('id, word, phonetic, definition, examples, list_id')
+          .eq('list_id', selectedWordList)
           .order('id', { ascending: true })
           .gte('id', lastWordId)
           .limit(settings?.target_words || wordCount);
 
-        // 更新状态
+        if (wordsError) throw wordsError;
+
         if (settings?.target_words) {
           setWordCount(settings.target_words);
         }
 
-        if (wordsError) throw wordsError;
-
-        setWords(wordsData);
+        setWords(wordsData || []);
         setStartTime(new Date());
-        if (wordsData.length > 0) speakWord(wordsData[0].word);
+        if (wordsData && wordsData.length > 0) speakWord(wordsData[0].word);
       } catch (error) {
         console.error('Error fetching words:', error);
         message.error('获取单词失败，请稍后重试');
@@ -119,7 +160,7 @@ const WordSpelling: React.FC = () => {
     };
 
     fetchWords();
-  }, [wordCount]);
+  }, [wordCount, selectedWordList]);
 
   // 调用 API 进行语音合成
   const speakWord = useCallback(async (text: string) => {
@@ -615,6 +656,22 @@ const WordSpelling: React.FC = () => {
           position: 'relative'
         }}
         bodyStyle={{ padding: 24 }}
+        title={
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Title level={4} style={{ margin: 0 }}>单词拼写</Title>
+            <Select
+              style={{ width: 200 }}
+              placeholder="选择单词表"
+              value={selectedWordList}
+              onChange={setSelectedWordList}
+              options={wordLists.map(list => ({
+                label: list.name,
+                value: list.id,
+                title: list.description
+              }))}
+            />
+          </div>
+        }
       >
         {/* 错题本弹窗 */}
         <Modal

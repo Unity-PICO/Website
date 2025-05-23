@@ -141,20 +141,25 @@ const TestPage: React.FC = () => {
           ...acc,
           [key.split('_')[1]]: value // 提取纯题目ID
         }), {} as { [key: string]: string | string[] });
+
     // 构建符合表结构的提交数据
     const submissions = currentQuestions.map(question => {
       const userAnswer = currentArticleAnswers[question.id];
-      const correctAnswers = question.correct_answers.values;
+      const correctAnswers = question.correct_answers.values || [];
 
-      // 转换答案为标准化格式
-      const userResponse = currentQuestion.question_type === 'fill_in_blank' 
-        ? [userAnswer || ''] 
-        : Array.isArray(userAnswer) 
-          ? userAnswer.sort() 
-          : [userAnswer || ''];
-      const correctResponse = currentQuestion.question_type === 'fill_in_blank'
-        ? correctAnswers
-        : correctAnswers.sort();
+      // 转换用户答案为标准化格式
+      let userResponse: string[];
+      if (question.question_type === 'fill_in_blank') {
+        userResponse = [userAnswer as string || ''];
+      } else if (question.question_type === 'multiple_choice') {
+        userResponse = Array.isArray(userAnswer) ? [...userAnswer].sort() : [];
+      } else {
+        // 单选题
+        userResponse = userAnswer ? [userAnswer as string] : [];
+      }
+
+      // 转换正确答案为标准化格式
+      const correctResponse = Array.isArray(correctAnswers) ? [...correctAnswers].sort() : [];
 
       return {
         user_id: userId,
@@ -164,7 +169,7 @@ const TestPage: React.FC = () => {
         is_correct: JSON.stringify(userResponse) === JSON.stringify(correctResponse),
         time_spent: 90, // 示例值，需替换实际计时逻辑
         created_at: new Date().toISOString(),
-        article_groups:groupId
+        article_groups: groupId
       };
     });
 
