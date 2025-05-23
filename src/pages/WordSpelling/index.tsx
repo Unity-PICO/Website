@@ -132,11 +132,7 @@ const WordSpelling: React.FC = () => {
         },
         {
           headers: {
-<<<<<<< HEAD
             "Authorization": "Bearer pat_2zpERMryul7HEZoZ7JeJ5MFNFKxo7WHI1P3nJ8XqapuKH7uVRppL7rCtEfg3StHa",
-=======
-            "Authorization": "Bearer pat_FfwvOz3YSfmcJ3czKYcDxFKuWjf49BxTAo9rAtkl2lkAAyDHgs2ShVkmZL1K5PTb",
->>>>>>> 90fb5ad9a5372bf532c6af0e546dcc93b57786e8
             "Content-Type": "application/json"
           },
           responseType: 'arraybuffer' // 接收二进制数据
