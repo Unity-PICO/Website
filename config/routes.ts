@@ -102,19 +102,50 @@ export default [
     name:"设置页面",
   },
   {
-    path: '/admin',
-    name: '管理后台',
-    component: './admin',
+    path: '/teacher',
+    name: '教师功能',
+    icon: 'SolutionOutlined',
+    routes: [
+      {
+        path: '/teacher/assignments',
+        name: '发布任务',
+        component: './teacher/AssignmentCreation',
+      },
+      {
+        path: '/teacher/student-management',
+        name: '学生管理',
+        component: './StudentManagement',
+        icon: 'TeamOutlined',
+      },
+      {
+        path: '/teacher/admin',
+        name: '管理后台',
+        component: './admin',
+      },
+      {
+        path: '/teacher/word-import',
+        name: '导入单词',
+        component: './WordImportPage',
+      },
+    ],
   },
   {
-    path:'/testpage',
-    component: './testspeaking',
-    name:"测试页面",
-  },
-  {
-    path: '/word-import',
-    name: '导入单词',
-    component: './WordImportPage',
+    path: '/student',
+    name: '学习中心',
+    icon: 'BookOutlined',
+    routes: [
+      {
+        path: '/student/assignments',
+        name: '我的任务',
+        component: './student/AssignmentList',
+      },
+      {
+        path: '/student/assignments/:id',
+        name: '任务详情',
+        component: './student/AssignmentDetail',
+        hideInMenu: true,
+      },
+    ],
   },
   {
     path: '/synonym-discrimination',

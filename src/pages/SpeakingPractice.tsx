@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Row, Col, Button, Space, List, message, Card, Modal } from 'antd';
 import { useTokenWithPat } from '@/hook';
+import supabase from '@/supabaseClient';
 import {
     AudioMutedOutlined,
     AudioOutlined,
@@ -69,7 +70,7 @@ function SpeakingPractice() {
     async function getVoices() {
         try {
             const api = new CozeAPI({
-                token: 'pat_Iw7tpUVM656Gg7V7F60KMJkKtUJoT3oGv8w7FPofwrHZKX4GmDXXQIT6arPZnuqg',
+                token: 'pat_FfwvOz3YSfmcJ3czKYcDxFKuWjf49BxTAo9rAtkl2lkAAyDHgs2ShVkmZL1K5PTb',
                 baseURL: COZE_CN_BASE_URL,
                 allowPersonalAccessTokenInBrowser: true,
             });
@@ -97,7 +98,7 @@ function SpeakingPractice() {
 
         // 创建客户端
         const client = new RealtimeClient({
-            accessToken: getToken,
+            accessToken: 'pat_FfwvOz3YSfmcJ3czKYcDxFKuWjf49BxTAo9rAtkl2lkAAyDHgs2ShVkmZL1K5PTb',
             botId,
             connectorId: '1024',
             voiceId: voices.length > 0 ? voices[0].voice_id : undefined,
@@ -211,16 +212,54 @@ function SpeakingPractice() {
     };
 
     // 处理断开连接
-    const handleDisconnect = () => {
+    const handleDisconnect = async () => {
         try {
             clientRef.current?.disconnect();
             clientRef.current?.clearEventHandlers();
             clientRef.current = null;
             setIsConnected(false);
+
+            // 获取当前用户ID
+            const { data: { user } } = await supabase.auth.getUser();
+            if (!user) {
+                throw new Error('用户未登录');
+            }
+
+            // 获取用户最新的口语练习记录
+            const { data: latestRecord, error: fetchError } = await supabase
+                .from('user_learning_records')
+                .select('activity')
+                .eq('user_id', user.id)
+                .eq('module_type', 'speaking')
+                .order('activity', { ascending: false })
+                .limit(1);
+
+            if (fetchError) throw fetchError;
+
+            // 计算新的activity值
+            const newActivity = latestRecord && latestRecord.length > 0 
+                ? (parseInt(latestRecord[0].activity) + 1).toString()
+                : '1';
+
+            // 插入新的学习记录
+            const { error: insertError } = await supabase
+                .from('user_learning_records')
+                .insert([
+                    {
+                        user_id: user.id,
+                        module_type: 'speaking',
+                        activity: newActivity,
+                        finish_date: new Date().toISOString()
+                    }
+                ]);
+
+            if (insertError) throw insertError;
+
             message.success('口语练习已成功结束！');
             setShowAISummary(true); // 显示 AI 总结界面
         } catch (error) {
-            message.error('断开失败：' + error);
+            console.error('断开连接或更新记录失败：', error);
+            message.error('断开连接或更新记录失败：' + error);
         }
     };
 

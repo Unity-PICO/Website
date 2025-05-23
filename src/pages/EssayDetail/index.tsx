@@ -4,22 +4,23 @@ import { PageContainer, ProCard, ProSkeleton } from '@ant-design/pro-components'
 import { useParams } from '@umijs/max';
 import supabase from '@/supabaseClient'
 import { useEffect, useState } from 'react';
-import { Collapse, Divider, Tag, Typography, Row, Col, Statistic, Card } from 'antd';
+import { Collapse, Divider, Tag, Typography, Row, Col, Statistic, Card, Popover, Slider, Space } from 'antd';
 
 const { Text, Paragraph } = Typography;
 const { Panel } = Collapse;
 
 const highlightColors = {
-  grammar: '#ff4d4f',
-  vocabulary: '#1890ff',
-  structure: '#722ed1',
+  grammar: '#52c41a',
+  vocabulary: '#52c41a',
+  structure: '#52c41a',
   衔接手段: '#52c41a',
-  数据对比: '#faad14',
-  写作逻辑: '#13c2c2'
+  数据对比: '#52c41a',
+  写作逻辑: '#52c41a'
 };
 
 export default function EssayDetail() {
   const { id } = useParams();
+  const [fontSize, setFontSize] = useState(16); // 添加字体大小状态
   const [essayData, setEssayData] = useState<{
     content: string;
     feedback: any;
@@ -195,8 +196,8 @@ export default function EssayDetail() {
                 // 增强反引号清理逻辑
                 jsonContent = jsonContent
                   .replace(/\\`/g, '')
-                  .replace(/[`‘’]/g, '')
-                  .replace(/[“”]/g, '"')
+                  .replace(/[`'']/g, '')
+                  .replace(/[""]/g, '"')
                   .replace(/\u201c|\u201d/g, '"');
                 jsonContent = jsonContent.replace(/[\u0000-\u001F\u007F-\u009F]/g, ''); // 移除控制字符
                 
@@ -391,41 +392,130 @@ export default function EssayDetail() {
     }
 
     return (
-      <ProCard title="原文批注" bordered>
-        <Paragraph style={{ whiteSpace: 'pre-wrap', fontFamily: 'monospace', lineHeight: 2.5 }}>
+      <ProCard 
+        title={
+          <Space>
+            <span>原文批注</span>
+            <div style={{ width: 200, marginLeft: 16 }}>
+              <Space>
+                <span style={{ fontSize: 12 }}>字号：</span>
+                <Slider
+                  min={12}
+                  max={24}
+                  value={fontSize}
+                  onChange={setFontSize}
+                  style={{ width: 120 }}
+                />
+                <span style={{ fontSize: 12 }}>{fontSize}px</span>
+              </Space>
+            </div>
+          </Space>
+        } 
+        bordered
+      >
+        <Paragraph style={{ 
+          whiteSpace: 'pre-wrap', 
+          fontFamily: 'monospace', 
+          lineHeight: 2.5,
+          fontSize: `${fontSize}px` 
+        }}>
           {essayData.content.split('\n').map((paragraph, pIndex) => {
-            const annotation = annotationMap.get(paragraph.trim());
-            if (!annotation) return (
-  <span key={pIndex}>
-    {paragraph.split('\\n').map((line, lineIndex) => (
-      <React.Fragment key={lineIndex}>
-        {line}
-        {lineIndex < paragraph.split('\\n').length - 1 && <br />}
-      </React.Fragment>
-    ))}
-  </span>
-);
+            // 查找当前段落中是否包含任何批注的原文内容
+            const annotations = Array.from(annotationMap.values()).filter(
+              (item: any) => paragraph.includes(item.原文内容)
+            );
+
+            if (annotations.length === 0) {
+              return (
+                <span key={pIndex}>
+                  {paragraph}
+                  <br />
+                </span>
+              );
+            }
+
+            // 如果段落包含批注内容，进行标记
+            let lastIndex = 0;
+            const elements = [];
+            const sortedAnnotations = annotations.sort((a: any, b: any) => 
+              paragraph.indexOf(a.原文内容) - paragraph.indexOf(b.原文内容)
+            );
+
+            sortedAnnotations.forEach((annotation: any, aIndex: number) => {
+              const startIndex = paragraph.indexOf(annotation.原文内容);
+              if (startIndex > lastIndex) {
+                elements.push(
+                  <span key={`${pIndex}-${aIndex}-text`}>
+                    {paragraph.slice(lastIndex, startIndex)}
+                  </span>
+                );
+              }
+
+              elements.push(
+                <span
+                  key={`${pIndex}-${aIndex}-highlight`}
+                  style={{
+                    backgroundColor: '#52c41a20',
+                    borderBottom: '2px dotted #52c41a',
+                    padding: '2px 4px',
+                    margin: '0 2px',
+                    borderRadius: '2px',
+                    position: 'relative',
+                    display: 'inline-block'
+                  }}
+                >
+                  {annotation.原文内容}
+                  <Popover
+                    content={
+                      <div style={{ maxWidth: 300 }}>
+                        <div style={{ marginBottom: 8 }}>
+                          <Text strong>问题类型：</Text>
+                          <Text>{annotation.问题类型}</Text>
+                        </div>
+                        <div>
+                          <Text strong>批注说明：</Text>
+                          <Text>{annotation.批注说明}</Text>
+                        </div>
+                      </div>
+                    }
+                    title="批注详情"
+                    trigger="click"
+                  >
+                    <Tag 
+                      color="#52c41a"
+                      style={{ 
+                        position: 'absolute',
+                        top: '-18px',
+                        right: '0',
+                        fontSize: '12px',
+                        padding: '0 4px',
+                        height: '16px',
+                        lineHeight: '16px',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {annotation.问题类型?.toUpperCase?.()}
+                    </Tag>
+                  </Popover>
+                </span>
+              );
+
+              lastIndex = startIndex + annotation.原文内容.length;
+            });
+
+            if (lastIndex < paragraph.length) {
+              elements.push(
+                <span key={`${pIndex}-end`}>
+                  {paragraph.slice(lastIndex)}
+                </span>
+              );
+            }
 
             return (
-              <span
-                key={pIndex}
-                style={{
-                  backgroundColor: `${highlightColors[annotation.问题类型]}20`,
-                  borderBottom: `2px dotted ${highlightColors[annotation.问题类型]}`,
-                  display: 'inline-block',
-                  width: '100%',
-                  margin: '8px 0'
-                }}
-              >
-                {JSON.stringify(paragraph).slice(1, -1).replace(/\\n/g, '\n')}
-                <Tag color={highlightColors[annotation.问题类型]} style={{ marginLeft: 8 }}>
-                  {annotation.问题类型.toUpperCase()}
-                </Tag>
-                <Text type="secondary" style={{ display: 'block', marginTop: 8 }}>
-                  {annotation.批注说明}
-                </Text>
+              <div key={pIndex} style={{ margin: '8px 0' }}>
+                {elements}
                 <br />
-              </span>
+              </div>
             );
           })}
         </Paragraph>

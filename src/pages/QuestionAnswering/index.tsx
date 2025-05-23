@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from'react';
-import {Card, Button, Radio, Checkbox, Tabs, Spin, message, Segmented} from 'antd';
+import {Card, Button, Radio, Checkbox, Tabs, Spin, message, Segmented, Input} from 'antd';
 import type { TabsProps } from 'antd';
 import { useParams } from'react-router-dom';
 import supabase from '@/supabaseClient';
@@ -18,6 +18,7 @@ interface ReadingQuestion {
   options: string[];
   correct_answers: { values: string[] };
   paragraph_ref: number;
+  question_order: number;
 }
 
 const TestPage: React.FC = () => {
@@ -57,7 +58,7 @@ const TestPage: React.FC = () => {
         // 批量获取所有题目
         const {data: questionsData} = await supabase
           .from('reading_questions')
-          .select('id, article_id, question_type, question_text, options, correct_answers, paragraph_ref')
+          .select('id, article_id, question_type, question_text, options, correct_answers, paragraph_ref, question_order')
           .in('article_id', articleIds);
 
         // 按文章ID分组题目
@@ -146,10 +147,14 @@ const TestPage: React.FC = () => {
       const correctAnswers = question.correct_answers.values;
 
       // 转换答案为标准化格式
-      const userResponse = Array.isArray(userAnswer) ?
-        userAnswer.sort() :
-        [userAnswer || ''];
-      const correctResponse = correctAnswers.sort();
+      const userResponse = currentQuestion.question_type === 'fill_in_blank' 
+        ? [userAnswer || ''] 
+        : Array.isArray(userAnswer) 
+          ? userAnswer.sort() 
+          : [userAnswer || ''];
+      const correctResponse = currentQuestion.question_type === 'fill_in_blank'
+        ? correctAnswers
+        : correctAnswers.sort();
 
       return {
         user_id: userId,
@@ -169,6 +174,50 @@ const TestPage: React.FC = () => {
       .insert(submissions);
 
     if (error) throw error;
+
+    // 更新用户学习记录
+    const today = new Date().toISOString().split('T')[0];
+    
+    // 先检查今天是否已有记录
+    const { data: existingRecord, error: checkError } = await supabase
+      .from('user_learning_records')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('module_type', 'reading')
+      .eq('finish_date', today)
+      .single();
+
+    if (checkError && checkError.code !== 'PGRST116') {
+      throw checkError;
+    }
+
+    if (existingRecord) {
+      // 如果今天已有记录，更新activity，将新的groupid添加到现有记录中
+      const existingGroups = existingRecord.activity ? existingRecord.activity.split(',') : [];
+      if (!existingGroups.includes(groupId)) {
+        const updatedGroups = [...existingGroups, groupId].join(',');
+        const { error: updateError } = await supabase
+          .from('user_learning_records')
+          .update({ 
+            activity: updatedGroups
+          })
+          .eq('id', existingRecord.id);
+
+        if (updateError) throw updateError;
+      }
+    } else {
+      // 如果今天没有记录，创建新记录
+      const { error: insertError } = await supabase
+        .from('user_learning_records')
+        .insert([{
+          user_id: userId,
+          module_type: 'reading',
+          activity: groupId,
+          finish_date: today
+        }]);
+
+      if (insertError) throw insertError;
+    }
 
     message.success(`成功提交 ${submissions.length} 题答案`);
     setUserAnswers({}); // 清空当前答案
@@ -192,14 +241,18 @@ const TestPage: React.FC = () => {
       }}>
         {/* 顶部文章切换导航 */}
         <div className="p-4 bg-white border-b">
+        <div
+          style={{
+            overflowX: 'auto',
+            whiteSpace: 'nowrap',
+            WebkitOverflowScrolling: 'touch',
+          }}
+        >
           <Segmented
             options={articles.map(article => ({
               label: (
-                <span>
+                <span style={{ display: 'inline-block', minWidth: 100 }}>
                   {article.title}
-                  <span className="ml-2 text-xs text-gray-500">
-                    难度：{'★'.repeat(article.difficulty_level)}
-                  </span>
                 </span>
               ),
               value: article.id
@@ -207,8 +260,10 @@ const TestPage: React.FC = () => {
             value={activeArticleId}
             onChange={value => handleArticleChange(value as string)}
             size="large"
+            style={{ minWidth: 'max-content' }}
           />
         </div>
+      </div>
 
         {/* 上半部分 - 文章内容区 */}
         <div style={{
@@ -248,40 +303,105 @@ const TestPage: React.FC = () => {
           <div className="h-full flex flex-col">
             {/* 题目导航区 */}
             <div className="p-4 max-w-3xl mx-auto flex-1 overflow-y-auto">
-              <div className="flex justify-between items-center mb-4">
+              <div
+                style={{
+                  padding: '16px 24px',
+                  maxWidth: '768px',
+                  margin: '0 auto',
+                  background: '#fff',
+                  borderRadius: '12px',
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.06)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}
+              >
                 <Button
+                  type="primary"
+                  ghost
                   onClick={() => handleQuestionNavigate('prev')}
                   disabled={currentQuestionIndex === 0}
                 >
-                  上一题
+                  ⬅ 上一题
                 </Button>
-                <span className="text-gray-600">
-                  题目 {currentQuestionIndex + 1} / {totalQuestions}
+                <span
+                  style={{
+                    fontSize: '16px',
+                    color: '#555',
+                  }}
+                >
+                  第 <span style={{ color: '#1890ff' }}>{currentQuestionIndex + 1}</span> / {totalQuestions} 题
                 </span>
                 <Button
+                  type="primary"
+                  ghost
                   onClick={() => handleQuestionNavigate('next')}
                   disabled={currentQuestionIndex === totalQuestions - 1}
                 >
-                  下一题
+                  下一题 ➡
                 </Button>
               </div>
-
               {/* 题目内容 */}
               {currentQuestion && (
               <Card
                 title={`问题（第${currentQuestion.paragraph_ref}段）`}
                 className="shadow-sm"
               >
-                <p className="font-medium mb-4">{currentQuestion.question_text}</p>
-                {currentQuestion.question_type === 'multiple_choice' ? (
+                <div className="whitespace-pre-wrap text-gray-700 leading-relaxed text-justify">
+                  {currentQuestion.question_text.split('\n').map((paragraph, index) => (
+                    <p key={index} className="mb-4 indent-8">
+                      {paragraph}
+                    </p>
+                  ))}
+                </div>
+                {currentQuestion.question_type === 'fill_in_blank' ? (
+                  <Input
+                    addonBefore={`${currentQuestion.question_order}.`}
+                    placeholder="请输入答案"
+                    value={getCurrentAnswer() as string || ''}
+                    onChange={e => handleAnswer(currentQuestion.id, e.target.value)}
+                    allowClear
+                    style={{
+                      width: '100%',
+                      borderRadius: '8px',
+                      padding: '4px 8px',
+                      borderColor: '#d9d9d9',
+                      boxShadow: '0 2px 4px rgba(0, 0, 0, 0.03)',
+                      fontSize: '16px',
+                    }}
+                  />
+                ) : currentQuestion.question_type === 'multiple_choice' ? (
                   <Checkbox.Group
-                    options={currentQuestion.options.map((o, i) => ({
-                      label: `${String.fromCharCode(65 + i)}. ${o}`,
-                      value: String.fromCharCode(65 + i)
-                    }))}
                     value={getCurrentAnswer() as string[] || []}
                     onChange={v => handleAnswer(currentQuestion.id, v)}
-                  />
+                  >
+                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                      {currentQuestion.options.map((o, i) => {
+                        const label = `${String.fromCharCode(65 + i)}. ${o}`;
+                        const value = String.fromCharCode(65 + i);
+
+                        return (
+                          <label
+                            key={value}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              padding: '7px 0px',
+                              borderRadius: '8px',
+                              cursor: 'pointer',
+                              transition: 'all 0.2s',
+                            }}
+                          >
+                            <Checkbox
+                              value={value}
+                              style={{ marginRight: '8px' }}
+                            />
+                            <span style={{ lineHeight: 1.5 }}>{label}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </Checkbox.Group>
                 ) : (
                   <Radio.Group
                     options={currentQuestion.options.map((o, i) => ({

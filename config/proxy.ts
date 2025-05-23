@@ -22,6 +22,14 @@ export default {
   //   },
   // },
 
+  dev: {
+    '/api/': {
+      target: 'https://api.coze.cn',
+      changeOrigin: true,
+      pathRewrite: { '^/api': '' },
+    },
+  },
+
   /**
    * @name 详细的代理配置
    * @doc https://github.com/chimurai/http-proxy-middleware
@@ -29,16 +37,16 @@ export default {
   test: {
     // localhost:8000/api/** -> https://preview.pro.ant.design/api/**
     '/api/': {
-      target: 'https://proapi.azurewebsites.net',
+      target: 'https://api.coze.cn',
       changeOrigin: true,
-      pathRewrite: { '^': '' },
+      pathRewrite: { '^/api': '' },
     },
   },
   pre: {
     '/api/': {
-      target: 'your pre url',
+      target: 'https://api.coze.cn',
       changeOrigin: true,
-      pathRewrite: { '^': '' },
+      pathRewrite: { '^/api': '' },
     },
   },
 };
