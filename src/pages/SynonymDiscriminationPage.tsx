@@ -184,7 +184,7 @@ const SynonymDiscriminationPage: React.FC = () => {
     <div>
       <ProCard style={{ padding: 24, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
         {/* 题目词汇 */}
-        <Title level={2}>{questionWord.word}</Title>
+        <Title level={2} style={{ textAlign: 'center', width: '100%', marginBottom: 40 }}>{questionWord.word}</Title>
         {/* 仅在用户选择选项后显示原单词解析信息 */}
         {selectedOption !== null && (
           <>
@@ -204,33 +204,40 @@ const SynonymDiscriminationPage: React.FC = () => {
           {options.map((option) => {
             const isCorrect = option.word === correctAnswer;
             const isSelected = option.word === selectedOption;
-            const backgroundColor = isSelected ? (isCorrect ? '#52c41a' : '#ff4d4f') : 'transparent';
-            const color = isSelected ? 'white' : 'inherit';
-
+            const backgroundColor = isSelected ? (isCorrect ? '#52c41a' : '#ff4d4f') : '#f0f2f5'; // 默认背景色
+            const color = isSelected ? 'white' : '#333'; // 默认文字颜色
+            const borderColor = isSelected ? (isCorrect ? '#52c41a' : '#ff4d4f') : '#d9d9d9'; // 默认边框颜色
+            
             return (
               <Button
-                key={option.word}
+                // key={option.word}
                 style={{
                   backgroundColor,
                   color,
-                  width: 800,
-                  height: 80,
+                  width: 800, // 接近全屏宽度
+                  minHeight: 80, // 最小高度
+                  height: 'auto', // 动态高度
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'center',
                   alignItems: 'center',
-                  fontSize: 24,
+                  fontSize: 14, // 增大选项单词字体大小
                   whiteSpace: 'normal',
-                  wordWrap: 'break-word'
+                  wordWrap: 'break-word',
+                  border: `2px solid ${borderColor}`, // 添加边框
+                  borderRadius: 8, // 圆角边框
+                  boxShadow: '0 2px 8px rgba(0, 0, 0, 0.1)', // 添加阴影
+                  transition: 'all 0.3s ease', // 添加过渡效果
+                  padding: '16px' // 增加内边距
                 }}
                 onClick={() => setSelectedOption(option.word)}
                 disabled={selectedOption !== null}
               >
-                <Text style={{ textAlign: 'center', width: '100%' }}>{option.word}</Text>
+                <Text style={{ fontSize: 24, textAlign: 'center', width: '100%' }}>{option.word}</Text>
                 {selectedOption !== null && (
                   <>
-                    <Text style={{ fontSize: 18, marginTop: 4, textAlign: 'center', width: '100%' }}>{option.phonetic}</Text>
-                    <Text style={{ fontSize: 18, marginTop: 2, textAlign: 'center', width: '100%' }}>{option.definition}</Text>
+                    <Text style={{ fontSize: 14, marginTop: 8, textAlign: 'center', width: '100%' }}>{option.phonetic}</Text>
+                    <Text style={{ fontSize: 14, marginTop: 4, textAlign: 'center', width: '100%' }}>{option.definition}</Text>
                   </>
                 )}
               </Button>
