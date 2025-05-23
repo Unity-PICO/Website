@@ -61,7 +61,7 @@ const EssayList = () => {
       title: '操作',
       key: 'action',
       render: (_: any, record: Essay) => (
-        <a onClick={() => history.push(`/student/essay/${record.id}`)}>
+        <a onClick={() => history.push(`/writing/essay/${record.id}`)}>
           {record.status === 'completed' ? '查看批改' : '查看进度'}
         </a>
       ),

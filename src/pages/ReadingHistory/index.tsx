@@ -210,7 +210,7 @@ const Index: React.FC = () => {
                         </Text> */}
                       </Flex>
                     </div>
-                    <Link to={`/student/reading/detail/${group?.id}?time=${item.created_at}`}>
+                    <Link to={`/reading/reading/detail/${group?.id}?time=${item.created_at}`}>
                       <Button
                         style={{
                           backgroundColor: '#1890ff',

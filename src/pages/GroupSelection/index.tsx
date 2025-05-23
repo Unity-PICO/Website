@@ -51,7 +51,7 @@ const GroupSelection: React.FC = () => {
       content: '确定要进入这个题目组吗？',
       okText: '确认',
       cancelText: '取消',
-      onOk: () => navigate(`/student/reading/${groupId}`),
+      onOk: () => navigate(`/reading/reading/${groupId}`),
       centered: true,
       maskClosable: true,
     });

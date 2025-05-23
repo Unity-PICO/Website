@@ -33,87 +33,117 @@ export default [
     redirect: '/welcome',
   },
   {
-    path: '/student',
-    name: '学习中心',
+    path: '/student/assignments',
+    name: '我的任务',
+    icon: 'ProjectOutlined',
+    component: './student/AssignmentList',
+  },
+  {
+    path: '/student/assignments/:id',
+    name: '任务详情',
+    component: './student/AssignmentDetail',
+    hideInMenu: true,
+  },
+  {
+    path: '/spelling',
+    name: '单词拼写',
     icon: 'BookOutlined',
     routes: [
       {
-        path: '/student/assignments',
-        name: '我的任务',
-        component: './student/AssignmentList',
-      },
-      {
-        path: '/student/assignments/:id',
-        name: '任务详情',
-        component: './student/AssignmentDetail',
-        hideInMenu: true,
-      },
-      {
-        path: '/student/word-spelling',
+        path: '/spelling/word-spelling',
         component: './WordSpelling/index',
-        name: "单词拼写",
+        name: "单词听写",
         icon:'FileWordOutlined',
       },
       {
-        path:'/student/reading_selection',
+        path: '/spelling/synonym-discrimination',
+        name: '近义词辨析',
+        component: './SynonymDiscrimination',
+        icon: 'BookOutlined',
+      },
+    ]
+  },
+  // {
+  //   path: '/listening',
+  //   name: '听力训练',
+  //   icon: 'SoundOutlined',
+  //   routes: [
+  //   ]
+  // },
+  {
+    path: '/speaking',
+    name: '口语训练',
+    icon: 'MessageOutlined',
+    routes: [
+      {
+        path: '/speaking/speaking',
+        name: '口语练习',
+        component: './SpeakingPractice',
+        icon:'MessageOutlined',
+      },
+    ]
+  },
+  {
+    path: '/reading',
+    name: '阅读训练',
+    icon: 'ReadOutlined',
+    routes: [
+      {
+        path:'/reading/reading_selection',
         component: './GroupSelection/index',
         name:"阅读练习",
         icon:'ReadOutlined',
       },
       {
-        path:'/student/reading/:groupId',
+        path:'/reading/reading/:groupId',
         component:'./QuestionAnswering/index',
         name:"阅读回答",
         hideInMenu:true,
       },
       {
-        path: '/student/reading/history',
+        path: '/reading/reading/history',
         name: '阅读历史',
         component: './ReadingHistory/index',
         icon:'ReadOutlined',
       },
       {
-        path: '/student/reading/detail/:groupId',
-        name: '详情',
+        path: '/reading/reading/detail/:groupId',
+        name: '阅读详情',
         component: './ReadingDetail/index',
         hideInMenu: true
       },
+    ]
+  },
+  {
+    path: '/writing',
+    name: '作文训练',
+    icon: 'EditOutlined',
+    routes: [
       {
-        path: '/student/writing',
+        path: '/writing/writing',
         name:'写作训练',
         component: './WritingList',
         icon:'EditOutlined',
       },
       {
-        path: '/student/writing/start/:id',
+        path: '/writing/writing/start/:id',
+        name: '作文开始',
         component: './Writing/Start',
         hideInMenu: true
       },
       {
-        path: '/student/my-essays',
+        path: '/writing/my-essays',
         name: '我的作文',
         component: './EssayList',
         icon:'EditOutlined',
       },
       {
-        path: '/student/essay/:id',
+        path: '/writing/essay/:id',
         name: '作文详情',
         hideInMenu: true,
         component: './EssayDetail',
       },
-      {
-        path: '/student/speaking',
-        name: '口语练习',
-        component: './SpeakingPractice',
-        icon:'MessageOutlined',
-      },
-      {
-        path: '/student/synonym-discrimination',
-        name: '近义词辨析',
-        component: './SynonymDiscrimination',
-        icon: 'BookOutlined',
-      },
-    ],
+    ]
   },
   {
     path: '/teacher',
@@ -147,6 +177,7 @@ export default [
     path:'/settings',
     component: './settings/index',
     name:"设置页面",
+    icon:'SettingOutlined',
   },
   {
     path: '*',

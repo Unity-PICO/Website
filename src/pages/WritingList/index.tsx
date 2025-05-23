@@ -43,7 +43,7 @@ export default () => {
           type="primary"
           ghost
           icon={<EditOutlined />}
-          onClick={() => navigate(`/student/writing/start/${record.id}`)}
+          onClick={() => navigate(`/writing/writing/start/${record.id}`)}
           className="hover:scale-105 transition-transform"
         >
           开始写作
