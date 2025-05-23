@@ -1,4 +1,5 @@
 import { Footer, Question, SelectLang, AvatarDropdown, AvatarName } from '@/components';
+import CozeWebChat from '@/components/CozeWebChat';
 import { LinkOutlined } from '@ant-design/icons';
 import type { Settings as LayoutSettings } from '@ant-design/pro-components';
 import { SettingDrawer } from '@ant-design/pro-components';
@@ -156,3 +157,12 @@ export const layout: RunTimeLayoutConfig = ({ initialState, setInitialState }) =
 export const request = {
   ...errorConfig,
 };
+
+export function rootContainer(container: React.ReactNode) {
+  return (
+    <>
+      {container}
+      <CozeWebChat />
+    </>
+  );
+}
