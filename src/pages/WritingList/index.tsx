@@ -1,8 +1,8 @@
-import { ProTable } from '@ant-design/pro-components';
-import { useNavigate } from 'umi';
 import supabase from '@/supabaseClient';
-import { Tag, Button } from 'antd';
 import { EditOutlined } from '@ant-design/icons';
+import { ProTable } from '@ant-design/pro-components';
+import { Button, Tag } from 'antd';
+import { useNavigate } from 'umi';
 
 export default () => {
   const navigate = useNavigate();
@@ -32,7 +32,7 @@ export default () => {
         <div className="text-gray-800 leading-6 line-clamp-2 hover:text-gray-900 transition-colors">
           {text}
         </div>
-      )
+      ),
     },
     {
       title: '操作',
@@ -43,13 +43,13 @@ export default () => {
           type="primary"
           ghost
           icon={<EditOutlined />}
-          onClick={() => navigate(`/writing/start/${record.id}`)}
+          onClick={() => navigate(`/student/writing/start/${record.id}`)}
           className="hover:scale-105 transition-transform"
         >
           开始写作
         </Button>
-      )
-    }
+      ),
+    },
   ];
 
   return (
@@ -60,17 +60,14 @@ export default () => {
           // 先获取总数
           const { count } = await supabase
             .from('writing_questions')
-            .select('*', { count: 'exact', head: true })
+            .select('*', { count: 'exact', head: true });
 
           // 获取分页数据
           const { data } = await supabase
             .from('writing_questions')
             .select('*')
             .ilike('content', `%${params.keyword || ''}%`)
-            .range(
-              (params.current - 1) * params.pageSize,
-              params.current * params.pageSize - 1
-            );
+            .range((params.current - 1) * params.pageSize, params.current * params.pageSize - 1);
 
           return {
             data,
@@ -83,12 +80,12 @@ export default () => {
           pageSize: 10,
           showTotal: (total) => `共 ${total} 题`,
           showSizeChanger: false,
-          className: 'px-4'
+          className: 'px-4',
         }}
         search={{
           filterType: 'light',
           placeholder: '搜索题目内容...',
-          className: 'px-4 py-2'
+          className: 'px-4 py-2',
         }}
         options={false}
         headerTitle="写作题库"
@@ -102,8 +99,8 @@ export default () => {
         toolbar={{
           style: {
             padding: '16px 0',
-            backgroundColor: 'transparent'
-          }
+            backgroundColor: 'transparent',
+          },
         }}
         rowClassName="hover:bg-gray-50 transition-colors cursor-pointer"
       />
