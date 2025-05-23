@@ -2,13 +2,13 @@ import { PageContainer, ProCard } from '@ant-design/pro-components';
 import { useParams, useModel, history } from 'umi';
 import { useState, useEffect, useCallback } from 'react';
 import supabase from '@/supabaseClient';
-import { Button, Spin, Form, Typography, Input, message, Progress } from 'antd';
+import { Button, Spin, Form, Typography, Input, message, Progress, Steps, Modal } from 'antd';
 import { debounce } from 'lodash-es';
 import sanitizeHtml from 'sanitize-html';
-import { HighlightOutlined, SaveOutlined, RocketOutlined } from '@ant-design/icons';
+import { HighlightOutlined, SaveOutlined, RocketOutlined, CheckCircleOutlined, LoadingOutlined } from '@ant-design/icons';
 import { motion, AnimatePresence } from 'framer-motion';
 
-const { Title } = Typography;
+const { Title, Text } = Typography;
 const { TextArea } = Input;
 
 const sanitizeOptions = {
@@ -21,15 +21,65 @@ const cardVariants = {
     visible: { opacity: 1, y: 0 }
 };
 
+interface Question {
+    id: string;
+    type: string;
+    content: string;
+    image_path?: string;
+    safeContent?: string;
+}
+
+interface ApiError extends Error {
+    code?: string;
+    message: string;
+}
+
 export default () => {
-    const { id: questionId } = useParams();
+    const { id: questionId } = useParams<{ id: string }>();
     const { initialState } = useModel('@@initialState');
-    const [question, setQuestion] = useState<any>(null);
+    const [question, setQuestion] = useState<Question | null>(null);
     const [content, setContent] = useState('');
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [form] = Form.useForm();
     const [autoSaving, setAutoSaving] = useState(false);
+    const [currentStep, setCurrentStep] = useState(0);
+    const [isProcessing, setIsProcessing] = useState(false);
+    const [stepProgress, setStepProgress] = useState(0);
+
+    // 添加步骤时间控制
+    const stepDurations: Record<number, number> = {
+        0: 8000, // 发送到AI: 8秒
+        1: 10000, // 语法分析: 10秒
+        2: 9000,  // 词汇矫正: 9秒
+        3: 10000, // 思路扩展: 10秒
+        4: 0,     // 整合答案: 等待API响应
+        5: 2000   // 完成: 2秒
+    };
+
+    // 添加进度条动画
+    useEffect(() => {
+        if (!isProcessing) return;
+
+        const duration = stepDurations[currentStep];
+        if (duration === 0) return; // 整合答案步骤不显示进度
+
+        const startTime = Date.now();
+        const interval = setInterval(() => {
+            const elapsed = Date.now() - startTime;
+            const progress = Math.min((elapsed / duration) * 100, 100);
+            setStepProgress(progress);
+
+            if (progress >= 100) {
+                clearInterval(interval);
+                if (currentStep < 5) {
+                    setCurrentStep(prev => prev + 1);
+                }
+            }
+        }, 100);
+
+        return () => clearInterval(interval);
+    }, [currentStep, isProcessing]);
 
     useEffect(() => {
         const fetchQuestion = async () => {
@@ -46,8 +96,9 @@ export default () => {
                     ...data,
                     safeContent: sanitizeHtml(data.content, sanitizeOptions)
                 });
-            } catch (error) {
-                message.error('题目加载失败:'+ error.message);
+            } catch (error: unknown) {
+                const err = error as ApiError;
+                message.error('题目加载失败:'+ err.message);
                 history.replace('/writing-pool');
             } finally {
                 setLoading(false);
@@ -57,7 +108,7 @@ export default () => {
         fetchQuestion();
     }, [questionId]);
 
-    const autoSaveDraft = useCallback(debounce(async (content) => {
+    const autoSaveDraft = useCallback(debounce(async (content: string) => {
         try {
             const { data: { user } } = await supabase.auth.getUser();
             setAutoSaving(true);
@@ -93,7 +144,54 @@ export default () => {
             }
             
             setSubmitting(true);
+            setIsProcessing(true);
+            setCurrentStep(0);
+            setStepProgress(0);
             message.loading('正在提交AI批改，请稍候...');
+
+            // 更新用户学习记录
+            const today = new Date().toISOString().split('T')[0];
+            
+            // 先检查今天是否已有记录
+            const { data: existingRecord, error: checkError } = await supabase
+              .from('user_learning_records')
+              .select('*')
+              .eq('user_id', user.id)
+              .eq('module_type', 'writing')
+              .eq('finish_date', today)
+              .single();
+
+            if (checkError && checkError.code !== 'PGRST116') {
+              throw checkError;
+            }
+
+            if (existingRecord) {
+              // 如果今天已有记录，更新activity，将新的questionId添加到现有记录中
+              const existingQuestions = existingRecord.activity ? existingRecord.activity.split(',') : [];
+              if (!existingQuestions.includes(questionId)) {
+                const updatedQuestions = [...existingQuestions, questionId].join(',');
+                const { error: updateError } = await supabase
+                  .from('user_learning_records')
+                  .update({ 
+                    activity: updatedQuestions
+                  })
+                  .eq('id', existingRecord.id);
+
+                if (updateError) throw updateError;
+              }
+            } else {
+              // 如果今天没有记录，创建新记录
+              const { error: insertError } = await supabase
+                .from('user_learning_records')
+                .insert([{
+                  user_id: user.id,
+                  module_type: 'writing',
+                  activity: questionId,
+                  finish_date: today
+                }]);
+
+              if (insertError) throw insertError;
+            }
             
             // 准备API调用参数
             const workflowParams = {
@@ -108,21 +206,12 @@ export default () => {
                 workflow_id: "7496073482062397494"
             };
 
-            // 调试日志
-            console.log('提交参数:', {
-                ...workflowParams,
-                parameters: {
-                    ...workflowParams.parameters,
-                    content: content.substring(0, 50) + '...' // 截断长文本
-                }
-            });
-            
             // 调用Coze API工作流
             try {
-                const response = await fetch('https://api.coze.cn/v1/workflow/run', {
+                const response = await fetch('/api/v1/workflow/run', {
                     method: 'POST',
                     headers: {
-                        'Authorization': 'Bearer pat_BNylRrQwQDq7GfyRDOLM9XyjQwRYTyLj5Cj6WLCKTWEEg5McW1GSZhBbdTrvqduo', 
+                        'Authorization': 'Bearer pat_72SifA1D2Yt4vdveEhTdRaVuYsMp16FlMLSFyk6YePJnWJnGcpsYiIdBJZnjgEsS', 
                         'Content-Type': 'application/json'
                     },
                     body: JSON.stringify(workflowParams)
@@ -133,37 +222,46 @@ export default () => {
                 }
                 
                 const result = await response.json();
-console.log('原始API响应:', JSON.parse(JSON.stringify(result)));
                 
                 // 保存到essays表
                 const timestamp = new Date().toISOString();
-                console.log('解析后的反馈数据:', result.data);
-const { error } = await supabase
+                // 获取用户输入的第一句话作为标题
+                const firstSentence = content.split(/[.!?。！？]/)[0].trim();
+                const title = firstSentence.length > 50 ? firstSentence.substring(0, 50) + '...' : firstSentence;
+                
+                const { error } = await supabase
                     .from('essays')
                     .insert({
                         question_id: questionId,
                         user_id: user.id,
-                        title: '雅思作文训练',
+                        title: title || '雅思作文训练', // 如果第一句话为空，则使用默认标题
                         content: content,
                         ai_feedback: result.data,
+                        status: 'completed',
                         created_at: timestamp,
                         updated_at: timestamp
                     });
                 
                 if (error) throw error;
                 
+                setCurrentStep(5); // 设置为完成步骤
                 message.success('作文批改完成！');
-                history.push('/'); // 假设有一个历史记录页面
-            } catch (apiError) {
-                console.error('API Error:', apiError);
-                message.error(`API调用失败: ${apiError.message}`);
-                throw apiError;
+                setTimeout(() => {
+                    history.push('/');
+                }, 2000);
+            } catch (apiError: unknown) {
+                const err = apiError as ApiError;
+                console.error('API Error:', err);
+                message.error(`API调用失败: ${err.message}`);
+                throw err;
             }
-        } catch (error) {
-            message.error(`提交失败: ${error.message}`);
-            console.error('Submission Error:', error);
+        } catch (error: unknown) {
+            const err = error as ApiError;
+            message.error(`提交失败: ${err.message}`);
+            console.error('Submission Error:', err);
         } finally {
             setSubmitting(false);
+            setIsProcessing(false);
         }
     };
 
@@ -181,18 +279,6 @@ const { error } = await supabase
             }
             onBack={() => history.back()}
             loading={autoSaving}
-            loadingTip={
-                <div className="flex items-center gap-2">
-                    <Progress
-                        type="circle"
-                        percent={50}
-                        width={20}
-                        showInfo={false}
-                        strokeColor="#1890ff"
-                    />
-                    <span>正在自动保存...</span>
-                </div>
-            }
             header={{
                 style: {
                     background: 'linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%)',
@@ -201,6 +287,19 @@ const { error } = await supabase
                 }
             }}
         >
+            {autoSaving && (
+                <div className="fixed top-4 right-4 z-50 flex items-center gap-2 bg-white px-4 py-2 rounded-lg shadow-lg">
+                    <Progress
+                        type="circle"
+                        percent={50}
+                        width={20}
+                        showInfo={false}
+                        strokeColor="#1890ff"
+                    />
+                    <span className="text-sm text-gray-600">正在自动保存...</span>
+                </div>
+            )}
+
             <AnimatePresence>
                 <motion.div
                     initial="hidden"
@@ -222,7 +321,7 @@ const { error } = await supabase
                     >
                         <div
                             className="prose max-w-none text-gray-700"
-                            dangerouslySetInnerHTML={{ __html: question?.safeContent }}
+                            dangerouslySetInnerHTML={{ __html: question?.safeContent || '' }}
                         />
                         {question?.image_path && (
                             <img
@@ -291,6 +390,92 @@ const { error } = await supabase
                     </div>
                 </motion.div>
             </AnimatePresence>
+
+            {/* 修改处理进度展示 */}
+            <Modal
+                open={isProcessing}
+                footer={null}
+                closable={false}
+                maskClosable={false}
+                width={500}
+                centered
+                style={{ top: '20%' }}
+                bodyStyle={{ 
+                    padding: '24px',
+                    borderRadius: '8px',
+                }}
+                modalRender={(modal: React.ReactNode) => (
+                    <motion.div
+                        initial={{ scale: 0.8, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        exit={{ scale: 0.8, opacity: 0 }}
+                    >
+                        {modal}
+                    </motion.div>
+                )}
+            >
+                <ProCard
+                    title={
+                        <div className="text-center">
+                            <Title level={3} className="mb-2">AI批改进行中</Title>
+                            <Text type="secondary" className="text-base">
+                                请耐心等待，我们正在认真分析您的作文
+                            </Text>
+                        </div>
+                    }
+                    headerBordered={false}
+                    bodyStyle={{ padding: '24px 0' }}
+                >
+                    <Steps
+                        direction="vertical"
+                        current={currentStep}
+                        items={[
+                            {
+                                title: '发送到AI',
+                                description: '正在将作文发送到AI系统',
+                                icon: currentStep === 0 ? <LoadingOutlined /> : <CheckCircleOutlined />
+                            },
+                            {
+                                title: '语法分析',
+                                description: 'AI正在分析文章语法结构',
+                                icon: currentStep === 1 ? <LoadingOutlined /> : <CheckCircleOutlined />
+                            },
+                            {
+                                title: '词汇矫正',
+                                description: '正在检查并优化词汇使用',
+                                icon: currentStep === 2 ? <LoadingOutlined /> : <CheckCircleOutlined />
+                            },
+                            {
+                                title: '思路扩展',
+                                description: '分析并扩展文章思路',
+                                icon: currentStep === 3 ? <LoadingOutlined /> : <CheckCircleOutlined />
+                            },
+                            {
+                                title: '整合答案',
+                                description: '正在整合所有分析结果',
+                                icon: currentStep === 4 ? <LoadingOutlined /> : <CheckCircleOutlined />
+                            },
+                            {
+                                title: '完成',
+                                description: '批改完成，即将跳转',
+                                icon: currentStep === 5 ? <LoadingOutlined /> : <CheckCircleOutlined />
+                            }
+                        ]}
+                    />
+                    {currentStep < 4 && (
+                        <div className="mt-6">
+                            <Progress 
+                                percent={stepProgress} 
+                                showInfo={false}
+                                strokeColor={{
+                                    '0%': '#108ee9',
+                                    '100%': '#87d068',
+                                }}
+                            />
+                        </div>
+                    )}
+                </ProCard>
+            </Modal>
         </PageContainer>
     );
 };

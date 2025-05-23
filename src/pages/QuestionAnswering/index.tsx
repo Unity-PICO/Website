@@ -174,6 +174,50 @@ const TestPage: React.FC = () => {
 
     if (error) throw error;
 
+    // 更新用户学习记录
+    const today = new Date().toISOString().split('T')[0];
+    
+    // 先检查今天是否已有记录
+    const { data: existingRecord, error: checkError } = await supabase
+      .from('user_learning_records')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('module_type', 'reading')
+      .eq('finish_date', today)
+      .single();
+
+    if (checkError && checkError.code !== 'PGRST116') {
+      throw checkError;
+    }
+
+    if (existingRecord) {
+      // 如果今天已有记录，更新activity，将新的groupid添加到现有记录中
+      const existingGroups = existingRecord.activity ? existingRecord.activity.split(',') : [];
+      if (!existingGroups.includes(groupId)) {
+        const updatedGroups = [...existingGroups, groupId].join(',');
+        const { error: updateError } = await supabase
+          .from('user_learning_records')
+          .update({ 
+            activity: updatedGroups
+          })
+          .eq('id', existingRecord.id);
+
+        if (updateError) throw updateError;
+      }
+    } else {
+      // 如果今天没有记录，创建新记录
+      const { error: insertError } = await supabase
+        .from('user_learning_records')
+        .insert([{
+          user_id: userId,
+          module_type: 'reading',
+          activity: groupId,
+          finish_date: today
+        }]);
+
+      if (insertError) throw insertError;
+    }
+
     message.success(`成功提交 ${submissions.length} 题答案`);
     setUserAnswers({}); // 清空当前答案
 

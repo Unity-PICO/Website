@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Button, message, Row, Col, Progress, Card, Typography, Space, Skeleton } from 'antd';
+import { Button, message, Row, Col, Progress, Card, Typography, Space, Skeleton, Modal, List } from 'antd';
 import { SoundOutlined, LeftOutlined, RightOutlined, CloseCircleOutlined } from '@ant-design/icons';
 import supabase from '../supabaseClient';
 import axios from 'axios';
@@ -34,7 +34,7 @@ type Word = {
 };
 
 const WordSpelling: React.FC = () => {
-  const [wordCount] = useState(5);
+  const [wordCount, setWordCount] = useState(5);
   const [currentWordIndex, setCurrentWordIndex] = useState(0);
   const [words, setWords] = useState<Word[]>([]);
   const [inputLetters, setInputLetters] = useState<string[]>([]);
@@ -46,6 +46,14 @@ const WordSpelling: React.FC = () => {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const navigate = useNavigate();
   const [daylitime] = useState(5);
+  const [errorWords, setErrorWords] = useState<Array<{
+    word: string;
+    attempts: number;
+    last_practiced: string;
+    phonetic: string;
+    definition: string;
+  }>>([]);
+  const [isErrorBookVisible, setIsErrorBookVisible] = useState(false);
 
   // 获取单词列表
   useEffect(() => {
@@ -53,6 +61,26 @@ const WordSpelling: React.FC = () => {
       const { data: { user } } = await supabase.auth.getUser();
       setIsLoading(true);
       try {
+        // 获取用户设置
+        const { data: settings } = await supabase
+          .from('user_settings')
+          .select('target_words')
+          .eq('user_id', user.id)
+          .single();
+
+        // 获取学习进度
+        const { data: progress, error: progressError } = await supabase
+          .from('user_progress_new')
+          .select('last_word_id')
+          .eq('user_id', user.id);
+          
+        if (progressError) {
+          console.error('获取学习进度错误:', progressError);
+        }
+        
+        const lastWordId = progress && progress.length > 0 ? progress[0].last_word_id : 0;
+
+        // 获取用户单词本
         const { data: userWordlistsData, error: userWordlistsError } = await supabase
           .from('user_wordlists')
           .select('wordlist_id')
@@ -69,7 +97,13 @@ const WordSpelling: React.FC = () => {
           .select('id, word, phonetic, definition, examples')
           .in('list_id', wordlistIds)
           .order('id', { ascending: true })
-          .limit(wordCount);
+          .gte('id', lastWordId)
+          .limit(settings?.target_words || wordCount);
+
+        // 更新状态
+        if (settings?.target_words) {
+          setWordCount(settings.target_words);
+        }
 
         if (wordsError) throw wordsError;
 
@@ -98,7 +132,7 @@ const WordSpelling: React.FC = () => {
         },
         {
           headers: {
-            "Authorization": "Bearer pat_Iw7tpUVM656Gg7V7F60KMJkKtUJoT3oGv8w7FPofwrHZKX4GmDXXQIT6arPZnuqg",
+            "Authorization": "Bearer pat_FfwvOz3YSfmcJ3czKYcDxFKuWjf49BxTAo9rAtkl2lkAAyDHgs2ShVkmZL1K5PTb",
             "Content-Type": "application/json"
           },
           responseType: 'arraybuffer' // 接收二进制数据
@@ -157,7 +191,7 @@ const WordSpelling: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [inputLetters, result, isLoading]);
 
-  // 更新用户进度
+  // 更新用户进度__单词错误       **需重构**
   const updateUserProgress = async (userId: string, wordId: number, isCorrect: boolean) => {
     try {
       const { data: existingProgress, error } = await supabase
@@ -208,6 +242,51 @@ const WordSpelling: React.FC = () => {
 
       if (user) {
         await updateUserProgress(user.id, currentWord.id, isCorrect);
+          // 更新最新学习进度
+          try {
+            // 先检查记录是否存在 - 使用user_id作为主键
+            const { data: existingProgress, error: checkError } = await supabase
+              .from('user_progress_new')
+              .select('user_id')
+              .eq('user_id', user.id);
+
+            if (checkError) {
+              console.error('检查进度记录错误:', checkError);
+              throw checkError;
+            }
+            
+            if (existingProgress && existingProgress.length > 0) {
+              // 如果记录存在，使用update
+              const { error: updateError } = await supabase
+                .from('user_progress_new')
+                .update({
+                  last_word_id: words[words.length - 1].id,
+                })
+                .eq('user_id', user.id);
+                
+              if (updateError) {
+                console.error('更新进度错误:', updateError);
+                throw updateError;
+              }
+            } else {
+              // 如果记录不存在，使用insert
+              const { error: insertError } = await supabase
+                .from('user_progress_new')
+                .insert({
+                  user_id: user.id,
+                  last_word_id: words[words.length - 1].id,
+                  updated_at: new Date().toISOString()
+                });
+                
+              if (insertError) {
+                console.error('插入进度错误:', insertError);
+                throw insertError;
+              }
+            }
+          } catch (error) {
+            console.error('保存学习进度失败:', error);
+            // 不阻止用户继续使用，只记录错误
+          }
       }
     } catch (error) {
       console.error('User error:', error);
@@ -222,6 +301,49 @@ const WordSpelling: React.FC = () => {
   const goToWord = (index: number) => {
     setCurrentWordIndex(index);
     speakWord(words[index].word);
+  };
+
+  // 更新每日学习记录
+  const updateDailyStudy = async (userId: string, wordCount: number) => {
+    try {
+      const today = new Date().toISOString().split('T')[0]; // 获取当前日期，格式：YYYY-MM-DD
+
+      // 先检查今天是否已有记录
+      const { data: existingRecord, error: checkError } = await supabase
+        .from('daily_study')
+        .select('*')
+        .eq('user_id', userId)
+        .eq('study_date', today)
+        .single();
+
+      if (checkError && checkError.code !== 'PGRST116') { // PGRST116 表示没有找到记录
+        throw checkError;
+      }
+
+      if (existingRecord) {
+        // 如果今天已有记录，更新total_words
+        const { error: updateError } = await supabase
+          .from('daily_study')
+          .update({ total_words: existingRecord.total_words + wordCount })
+          .eq('id', existingRecord.id);
+
+        if (updateError) throw updateError;
+      } else {
+        // 如果今天没有记录，创建新记录
+        const { error: insertError } = await supabase
+          .from('daily_study')
+          .insert([{
+            user_id: userId,
+            study_date: today,
+            total_words: wordCount
+          }]);
+
+        if (insertError) throw insertError;
+      }
+    } catch (error) {
+      console.error('更新每日学习记录失败:', error);
+      message.error('更新学习记录失败');
+    }
   };
 
   // 完成整个练习
@@ -249,12 +371,58 @@ const WordSpelling: React.FC = () => {
       const end = new Date(sessionData.end_time);
       const duringtime = Math.round((end.getTime() - start.getTime()) / (1000 * 60));
       const { error: rpcError } = await supabase.rpc('update_study_time', {
-        p_user_id: user?.id, // 参数名与函数定义一致
+        p_user_id: user?.id,
         p_minutes: duringtime,
         p_words: words.length
       });
 
       if (rpcError) throw rpcError;
+
+      // 更新每日学习记录
+      if (user?.id) {
+        await updateDailyStudy(user.id, words.length);
+        
+        // 更新用户学习记录
+        const today = new Date().toISOString().split('T')[0];
+        
+        // 先检查今天是否已有记录
+        const { data: existingRecord, error: checkError } = await supabase
+          .from('user_learning_records')
+          .select('*')
+          .eq('user_id', user.id)
+          .eq('module_type', 'vocabulary')
+          .eq('finish_date', today)
+          .single();
+
+        if (checkError && checkError.code !== 'PGRST116') {
+          throw checkError;
+        }
+
+        if (existingRecord) {
+          // 如果今天已有记录，更新activity
+          const { error: updateError } = await supabase
+            .from('user_learning_records')
+            .update({ 
+              activity: existingRecord.activity + words.length,
+            })
+            .eq('id', existingRecord.id);
+
+          if (updateError) throw updateError;
+        } else {
+          // 如果今天没有记录，创建新记录
+          const { error: insertError } = await supabase
+            .from('user_learning_records')
+            .insert([{
+              user_id: user.id,
+              module_type: 'vocabulary',
+              activity: words.length,
+              finish_date: today,
+            }]);
+
+          if (insertError) throw insertError;
+        }
+      }
+
       message.success('练习完成！');
       navigate("/welcome");
     } catch (error) {
@@ -370,6 +538,50 @@ const WordSpelling: React.FC = () => {
     return null;
   };
 
+  // 获取错题本数据
+  const fetchErrorWords = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { data: errorWordsData, error } = await supabase
+        .from('user_progress')
+        .select(`
+          word_id,
+          attempts,
+          last_practiced,
+          words (
+            word,
+            phonetic,
+            definition
+          )
+        `)
+        .eq('user_id', user.id)
+        .eq('correct', false)
+        .order('last_practiced', { ascending: false });
+
+      if (error) throw error;
+
+      const formattedErrorWords = errorWordsData.map(item => ({
+        word: item.words.word,
+        attempts: item.attempts,
+        last_practiced: item.last_practiced,
+        phonetic: item.words.phonetic,
+        definition: item.words.definition
+      }));
+
+      setErrorWords(formattedErrorWords);
+    } catch (error) {
+      console.error('获取错题本失败:', error);
+      message.error('获取错题本失败');
+    }
+  };
+
+  // 在组件加载时获取错题本数据
+  useEffect(() => {
+    fetchErrorWords();
+  }, []);
+
   if (isLoading) {
     return (
       <div style={{
@@ -399,10 +611,63 @@ const WordSpelling: React.FC = () => {
           width: '100%',
           maxWidth: 800,
           borderRadius: 16,
-          boxShadow: '0 4px 12px rgba(0,0,0,0.08)'
+          boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
+          position: 'relative'
         }}
         bodyStyle={{ padding: 24 }}
       >
+        {/* 错题本弹窗 */}
+        <Modal
+          title="错题本"
+          open={isErrorBookVisible}
+          onCancel={() => setIsErrorBookVisible(false)}
+          width={800}
+          footer={null}
+        >
+          <List
+            dataSource={errorWords}
+            renderItem={(item) => (
+              <List.Item>
+                <Card style={{ width: '100%' }}>
+                  <Space direction="vertical" style={{ width: '100%' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Title level={4}>{item.word}</Title>
+                      <Text type="secondary">错误次数: {item.attempts}</Text>
+                    </div>
+                    <Text type="secondary">音标: {item.phonetic}</Text>
+                    <Text>释义: {item.definition}</Text>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Text type="secondary">
+                        最后练习: {new Date(item.last_practiced).toLocaleDateString()}
+                      </Text>
+                      <Space>
+                        <Button
+                          icon={<SoundOutlined />}
+                          onClick={() => speakWord(item.word)}
+                        >
+                          发音
+                        </Button>
+                        <Button
+                          type="primary"
+                          onClick={() => {
+                            const wordIndex = words.findIndex(w => w.word === item.word);
+                            if (wordIndex !== -1) {
+                              goToWord(wordIndex);
+                              setIsErrorBookVisible(false);
+                            }
+                          }}
+                        >
+                          练习
+                        </Button>
+                      </Space>
+                    </div>
+                  </Space>
+                </Card>
+              </List.Item>
+            )}
+          />
+        </Modal>
+
         {/* 进度条 */}
         <div style={{ marginBottom: 32 }}>
           <Progress
@@ -493,6 +758,17 @@ const WordSpelling: React.FC = () => {
               size="large"
             >
               跳过
+            </Button>
+          </Col>
+
+          <Col>
+            <Button
+              type="primary"
+              onClick={() => setIsErrorBookVisible(true)}
+              shape="round"
+              size="large"
+            >
+              错题本
             </Button>
           </Col>
         </Row>
