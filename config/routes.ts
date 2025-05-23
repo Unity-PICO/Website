@@ -33,73 +33,87 @@ export default [
     redirect: '/welcome',
   },
   {
-    path: '/word-spelling',
-    component: './WordSpelling/index',
-    name: "单词拼写",
-    icon:'FileWordOutlined',
-  },
-  {
-    path:'/reading_selection',
-    component: './GroupSelection/index',
-    name:"阅读练习",
-    icon:'ReadOutlined',
-  },
-  {
-    path:'/reading/:groupId',
-    component:'./QuestionAnswering/index',
-    name:"阅读回答",
-    hideInMenu:true,
-  },
-  {
-    path: '/reading/history',
-    name: '阅读历史',
-    component: './ReadingHistory/index',
-    icon:'ReadOutlined',
-  },
-  {
-    path: '/reading/detail/:groupId',
-    name: '详情',
-    component: './ReadingDetail/index',
-    hideInMenu: true
-  },
-  {
-    path: '/writing',
-    name:'写作训练',
-    component: './WritingList',
-    icon:'EditOutlined',
-  },
-  {
-    path: '/writing/start/:id',
-    component: './Writing/Start',
-    hideInMenu: true
-  },
-  {
-    path: '/my-essays',
-    name: '我的作文',
-    component: './EssayList',
-    icon:'EditOutlined',
-  },
-  {
-    path: '/essay/:id',
-    name: '作文详情',
-    hideInMenu: true,
-    component: './EssayDetail',
-  },
-  // {
-  //   path: '/essays/:id',
-  //   component: './EssayDetail',
-  //   hideInMenu: true,
-  // },
-  {
-    path: '/speaking',
-    name: '口语练习',
-    component: './SpeakingPractice',
-    icon:'MessageOutlined',
-  },
-  {
-    path:'/settings',
-    component: './settings/index',
-    name:"设置页面",
+    path: '/student',
+    name: '学习中心',
+    icon: 'BookOutlined',
+    routes: [
+      {
+        path: '/student/assignments',
+        name: '我的任务',
+        component: './student/AssignmentList',
+      },
+      {
+        path: '/student/assignments/:id',
+        name: '任务详情',
+        component: './student/AssignmentDetail',
+        hideInMenu: true,
+      },
+      {
+        path: '/student/word-spelling',
+        component: './WordSpelling/index',
+        name: "单词拼写",
+        icon:'FileWordOutlined',
+      },
+      {
+        path:'/student/reading_selection',
+        component: './GroupSelection/index',
+        name:"阅读练习",
+        icon:'ReadOutlined',
+      },
+      {
+        path:'/student/reading/:groupId',
+        component:'./QuestionAnswering/index',
+        name:"阅读回答",
+        hideInMenu:true,
+      },
+      {
+        path: '/student/reading/history',
+        name: '阅读历史',
+        component: './ReadingHistory/index',
+        icon:'ReadOutlined',
+      },
+      {
+        path: '/student/reading/detail/:groupId',
+        name: '详情',
+        component: './ReadingDetail/index',
+        hideInMenu: true
+      },
+      {
+        path: '/student/writing',
+        name:'写作训练',
+        component: './WritingList',
+        icon:'EditOutlined',
+      },
+      {
+        path: '/student/writing/start/:id',
+        component: './Writing/Start',
+        hideInMenu: true
+      },
+      {
+        path: '/student/my-essays',
+        name: '我的作文',
+        component: './EssayList',
+        icon:'EditOutlined',
+      },
+      {
+        path: '/student/essay/:id',
+        name: '作文详情',
+        hideInMenu: true,
+        component: './EssayDetail',
+      },
+      {
+        path: '/student/speaking',
+        name: '口语练习',
+        component: './SpeakingPractice',
+        icon:'MessageOutlined',
+      },
+      {
+        path: '/student/synonym-discrimination',
+        name: '近义词辨析',
+        component: './SynonymDiscrimination',
+        icon: 'BookOutlined',
+      },
+    ],
   },
   {
     path: '/teacher',
@@ -130,33 +144,13 @@ export default [
     ],
   },
   {
-    path: '/student',
-    name: '学习中心',
-    icon: 'BookOutlined',
-    routes: [
-      {
-        path: '/student/assignments',
-        name: '我的任务',
-        component: './student/AssignmentList',
-      },
-      {
-        path: '/student/assignments/:id',
-        name: '任务详情',
-        component: './student/AssignmentDetail',
-        hideInMenu: true,
-      },
-    ],
-  },
-  {
-    path: '/synonym-discrimination',
-    name: '近义词辨析',
-    component: './SynonymDiscrimination',
-    icon: 'BookOutlined',
+    path:'/settings',
+    component: './settings/index',
+    name:"设置页面",
   },
   {
     path: '*',
     layout: false,
     component: './404',
   },
-
 ];
