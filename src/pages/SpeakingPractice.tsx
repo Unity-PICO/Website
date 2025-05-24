@@ -468,7 +468,8 @@ function SpeakingPractice() {
                         bodyStyle={{
                             padding: 0,
                             height: 'calc(80vh - 200px)',
-                            minHeight: 480
+                            minHeight: 480,
+                            overflow: 'hidden'
                         }}
                         style={{
                             borderRadius: 12,
@@ -477,6 +478,11 @@ function SpeakingPractice() {
                     >
                         <List
                             dataSource={messageList}
+                            style={{
+                                height: '100%',
+                                overflowY: 'auto',
+                                padding: '0 16px'
+                            }}
                             renderItem={(message, index) => (
                                 <List.Item
                                     key={index}

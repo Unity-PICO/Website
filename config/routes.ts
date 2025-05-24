@@ -77,9 +77,15 @@ export default [
     routes: [
       {
         path: '/speaking/speaking',
-        name: '口语练习',
+        name: '模拟考试',
         component: './SpeakingPractice',
         icon:'MessageOutlined',
+      },
+      {
+        path: '/speaking/question-practice',
+        name: '日常练习',
+        component: './SpeakingQuestionPractice',
+        icon:'AudioOutlined',
       },
     ]
   },

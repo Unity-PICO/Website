@@ -93,9 +93,11 @@ const WordSpelling: React.FC = () => {
 
         if (wordlistsError) throw wordlistsError;
 
-        setWordLists(wordlistsData || []);
         if (wordlistsData && wordlistsData.length > 0) {
+          setWordLists(wordlistsData);
           setSelectedWordList(wordlistsData[0].id);
+        } else {
+          setWordLists([]);
         }
       } catch (error) {
         console.error('获取单词表失败:', error);
@@ -112,20 +114,22 @@ const WordSpelling: React.FC = () => {
       if (!selectedWordList) return;
       
       const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      
       setIsLoading(true);
       try {
         // 获取用户设置
         const { data: settings } = await supabase
           .from('user_settings')
           .select('target_words')
-          .eq('user_id', user?.id)
+          .eq('user_id', user.id)
           .single();
 
         // 获取学习进度
         const { data: progress, error: progressError } = await supabase
           .from('user_progress_new')
           .select('last_word_id')
-          .eq('user_id', user?.id);
+          .eq('user_id', user.id);
           
         if (progressError) {
           console.error('获取学习进度错误:', progressError);
@@ -144,13 +148,17 @@ const WordSpelling: React.FC = () => {
 
         if (wordsError) throw wordsError;
 
-        if (settings?.target_words) {
+        if (settings?.target_words && settings.target_words !== wordCount) {
           setWordCount(settings.target_words);
         }
 
-        setWords(wordsData || []);
-        setStartTime(new Date());
-        if (wordsData && wordsData.length > 0) speakWord(wordsData[0].word);
+        if (wordsData && wordsData.length > 0) {
+          setWords(wordsData);
+          setStartTime(new Date());
+          speakWord(wordsData[0].word);
+        } else {
+          setWords([]);
+        }
       } catch (error) {
         console.error('Error fetching words:', error);
         message.error('获取单词失败，请稍后重试');
@@ -160,7 +168,7 @@ const WordSpelling: React.FC = () => {
     };
 
     fetchWords();
-  }, [wordCount, selectedWordList]);
+  }, [selectedWordList]);
 
   // 调用 API 进行语音合成
   const speakWord = useCallback(async (text: string) => {
