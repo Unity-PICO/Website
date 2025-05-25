@@ -9,6 +9,7 @@ interface ReadingArticle {
   title: string;
   content: string;
   difficulty_level: number;
+  image_path: string;
 }
 
 interface ReadingQuestion {
@@ -19,6 +20,7 @@ interface ReadingQuestion {
   correct_answers: { values: string[] };
   paragraph_ref: number;
   question_order: number;
+  image_path: string;
 }
 
 const TestPage: React.FC = () => {
@@ -47,7 +49,7 @@ const TestPage: React.FC = () => {
         const articleIds = groupArticles.map(a => a.article_id);
         const {data: articlesData} = await supabase
           .from('reading_articles')
-          .select('id, title, content, difficulty_level')
+          .select('id, title, content, difficulty_level, image_path')
           .in('id', articleIds);
 
         if (articlesData) {
@@ -58,7 +60,7 @@ const TestPage: React.FC = () => {
         // 批量获取所有题目
         const {data: questionsData} = await supabase
           .from('reading_questions')
-          .select('id, article_id, question_type, question_text, options, correct_answers, paragraph_ref, question_order')
+          .select('id, article_id, question_type, question_text, options, correct_answers, paragraph_ref, question_order, image_path')
           .in('article_id', articleIds);
 
         // 按文章ID分组题目
@@ -284,11 +286,35 @@ const TestPage: React.FC = () => {
               style={{ minHeight: '100%' }}
             >
               <div className="whitespace-pre-wrap text-gray-700 leading-relaxed text-justify">
-                {activeArticle.content.split('\n').map((paragraph, index) => (
-                  <p key={index} className="mb-4 indent-8">
-                    {paragraph}
-                  </p>
-                ))}
+                {activeArticle.content.split('\n').map((paragraph, index) => {
+                  if (paragraph.includes('{{image}}') && activeArticle.image_path && activeArticle.image_path !== 'NULL') {
+                    const parts = paragraph.split('{{image}}');
+                    return (
+                      <div key={index} className="mb-4">
+                        {parts[0] && <p className="indent-8">{parts[0]}</p>}
+                        {/* 图片块 */}
+                        <div className="my-6 flex justify-center">
+                          <div className="overflow-hidden rounded-2xl shadow-md border border-gray-200 max-w-3xl w-full">
+                            <img
+                              src={supabase.storage
+                                  .from('readingarticle')
+                                  .getPublicUrl(activeArticle.image_path).data.publicUrl}
+                              alt="文章配图"
+                              className="mt-4 max-w-full rounded-lg"
+                            />
+                          </div>
+                        </div>
+                        {parts[1] && <p className="indent-8">{parts[1]}</p>}
+                      </div>
+                    );
+                  } else {
+                    return (
+                      <p key={index} className="mb-4 indent-8">
+                        {paragraph}
+                      </p>
+                    );
+                  }
+                })}
               </div>
             </Card>
           )}
@@ -353,11 +379,39 @@ const TestPage: React.FC = () => {
                 className="shadow-sm"
               >
                 <div className="whitespace-pre-wrap text-gray-700 leading-relaxed text-justify">
-                  {currentQuestion.question_text.split('\n').map((paragraph, index) => (
-                    <p key={index} className="mb-4 indent-8">
-                      {paragraph}
-                    </p>
-                  ))}
+                  {currentQuestion.question_text.split('\n').map((paragraph, index) => {
+                    if (
+                      paragraph.includes('{{image}}') &&
+                      currentQuestion?.image_path &&
+                      currentQuestion.image_path !== 'NULL'
+                    ) {
+                      const parts = paragraph.split('{{image}}');
+                      return (
+                        <div key={index} className="mb-8">
+                          {parts[0] && <p className="indent-8 mb-4">{parts[0]}</p>}
+                          <div className="my-6 flex justify-center">
+                            <div className="overflow-hidden rounded-2xl shadow-md border border-gray-200 max-w-3xl w-full">
+                              <img
+                                src={supabase.storage
+                                  .from('readingquestion')
+                                  .getPublicUrl(currentQuestion.image_path).data.publicUrl}
+                                alt="题目配图"
+                                className="w-full object-contain"
+                                style={{ maxHeight: 400 }}
+                              />
+                            </div>
+                          </div>
+                          {parts[1] && <p className="indent-8 mt-4">{parts[1]}</p>}
+                        </div>
+                      );
+                    } else {
+                      return (
+                        <p key={index} className="mb-4 indent-8">
+                          {paragraph}
+                        </p>
+                      );
+                    }
+                  })}
                 </div>
                 {currentQuestion.question_type === 'fill_in_blank' ? (
                   <Input
