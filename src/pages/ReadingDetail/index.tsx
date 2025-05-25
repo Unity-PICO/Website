@@ -253,7 +253,11 @@ const HistoryDetailPage: React.FC = () => {
                           <BulbOutlined />
                           <h4>题目解析</h4>
                         </div>
-                        <p>{q.explanation}</p>
+                        <div>
+                          {q.explanation.split('\n').map((line, index) => (
+                            <p key={index}>{line}</p>
+                          ))}
+                        </div>
                       </div>
                     )}
                   </div>
