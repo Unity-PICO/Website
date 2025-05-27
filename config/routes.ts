@@ -46,7 +46,7 @@ export default [
   },
   {
     path: '/spelling',
-    name: '单词拼写',
+    name: '单词训练',
     icon: 'BookOutlined',
     routes: [
       {
@@ -157,6 +157,11 @@ export default [
     icon: 'SolutionOutlined',
     routes: [
       {
+        path: '/teacher/word-import',
+        name: '导入单词',
+        component: './WordImportPage',
+      },
+      {
         path: '/teacher/assignments',
         name: '发布任务',
         component: './teacher/AssignmentCreation',
@@ -171,11 +176,6 @@ export default [
         path: '/teacher/admin',
         name: '管理后台',
         component: './admin',
-      },
-      {
-        path: '/teacher/word-import',
-        name: '导入单词',
-        component: './WordImportPage',
       },
     ],
   },

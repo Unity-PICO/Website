@@ -1,13 +1,13 @@
-import { UploadOutlined } from '@ant-design/icons'; 
-import { Button, Card, Form, message, Spin, Typography, Upload, Input, List, Space } from 'antd'; 
+import { Card, Descriptions, message, Spin, Typography, Upload, Input, List, Space } from 'antd'; 
+import { InboxOutlined } from '@ant-design/icons';
 import Papa from 'papaparse'; 
 import React, { useState, useEffect } from 'react'; 
 import supabase from '../supabaseClient'; 
-import axios from 'axios'; 
 import Fuse from 'fuse.js'; // 引入 fuse.js
-import { CozeAPI, ChatEventType } from '@coze/api';
+import { CozeAPI, ChatEventType, RoleType } from '@coze/api';
 const { Title, Paragraph, Text } = Typography;
 const { Search } = Input;
+const { Dragger } = Upload;
 const apiClient = new CozeAPI({
   token: 'pat_2zpERMryul7HEZoZ7JeJ5MFNFKxo7WHI1P3nJ8XqapuKH7uVRppL7rCtEfg3StHa',
   baseURL: 'https://api.coze.cn',
@@ -85,7 +85,7 @@ const WordImportPage: React.FC = () => {
                   {
                       "content_type": "text",
                       "content": row,
-                      "role": "user",
+                      "role": RoleType.User,
                       "type": "answer"
                   }
               ],
@@ -130,16 +130,13 @@ const WordImportPage: React.FC = () => {
       const reader = new FileReader(); 
       reader.onload = async (e) => {
         const content = e.target?.result as string;
-
         const parsed = Papa.parse(content, {
           header: true,
           skipEmptyLines: true,
           dynamicTyping: true
         });
-
         if (parsed.errors.length > 0) throw new Error('CSV 文件解析失败'); 
         else console.log('CSV 文件解析成功');
-
         const rows = parsed.data;
 
         // 使用 Coze 处理数据
@@ -150,58 +147,60 @@ const WordImportPage: React.FC = () => {
           processedWords.push(processedRow);
         }
 
-        // 添加 ID 信息
-        let Id = 1;
-        const wordToIdMap = new Map<string, number>();
-        for (const processedWord of processedWords) {
-          if (!wordToIdMap.has(processedWord?.word)) {
-            wordToIdMap.set(processedWord.word, Id++);
-          }
-        }
-        const words = processedWords.map((processedWord) => {
-          const synonymIds = processedWord.synonyms.split(',').map((synonymStr: string) => {
-            const synonyms: string[] = synonymStr.split(',');
-            const ids: string = synonyms
-              .map((synonym) => wordToIdMap.get(synonym.trim()))
-              .filter((id): id is number => id !== undefined)
-              .join(',');
-            return ids;
-          }).join(';');
-        console.log("单词信息解析完成");  // 打印成功信息
+        // 查找 wordlist 表中的最大 id
+        const { data: maxWordListIdData, error: maxWordListIdError } = await supabase
+          .from('wordlist')
+          .select('id')
+          .order('id', { ascending: false })
+          .limit(1);
+        if (maxWordListIdError) throw maxWordListIdError;  // 如果有错误，抛出错误
+        const ListId = maxWordListIdData?.length > 0 ? maxWordListIdData[0].id + 1 : 1;
 
+        // 格式化 synonyms 字段
+        const wordsToInsert = processedWords.map((processedWord) => {
+          const synonymsArray = processedWord.synonyms.split(';').map(synonym => synonym.trim()).filter(synonym => synonym);
+          const formattedSynonyms = `{${synonymsArray.join(',')}}`;
           return {
-            id: wordToIdMap.get(processedWord.word)!,
             word: processedWord.word,
             phonetic: processedWord.phonetic,
             part_of_speech: processedWord.part_of_speech,
             definition: processedWord.definition,
             examples: processedWord.examples,
-            synonyms: processedWord.synonyms,
-            synonym_ids: synonymIds,
-            user_id: userId 
+            synonyms: formattedSynonyms,
+            user_id: userId,
+            list_id: ListId
           };
         });
 
-        for (const _word of words) {
-          const { data: existingWordData, error: selectError } = await supabase
-            .from('words_test')
-            .select('*')
-            .eq('word', _word.word);
+        // 向 wordlist 表插入数据
+        const { error: wordListInsertError } = await supabase
+          .from('wordlist')
+          .insert([{
+            id: ListId,
+            name: file.name,
+            created_at: new Date().toISOString()
+          }]);
+        if (wordListInsertError) throw wordListInsertError;
+        else console.log('wordlist 表插入成功');
 
-          if (selectError) {
-            throw selectError;
-          }
+        // 向 user_wordlists 表插入数据
+        const { error: userWordListsInsertError } = await supabase
+          .from('user_wordlists')
+          .insert([{
+            user_id: userId,
+            wordlist_id: ListId
+          }]);
+        if (userWordListsInsertError) throw userWordListsInsertError;
+        else console.log('user_wordlists 表插入成功');
 
-          if (existingWordData.length === 0) {
-            const { error: insertError } = await supabase.from('words_test').insert(_word); 
-            if (insertError) throw insertError; 
-          } else if (existingWordData.length === 1) { 
-            const { error: updateError } = await supabase.from('words_test').update(_word).eq('word', _word.word);
-            if (updateError) throw updateError; 
-          } else {
-            throw new Error(`数据库中存在多个 "${_word.word}" 单词记录，请检查数据。`);
-          } 
-        }
+        // 向 words 表插入数据
+        const { error: wordsInsertError } = await supabase
+          .from('words')
+          .upsert(wordsToInsert)
+          .select();
+        if (wordsInsertError) throw wordsInsertError;
+        else console.log('words 表插入成功');
+
         message.success('单词表导入成功');
       };
 
@@ -261,61 +260,98 @@ const WordImportPage: React.FC = () => {
   }, [searchWord, searchdefinition, allWords]);
 
   return (
-    <div style={{ padding: '20px', backgroundColor: '#f0f2f5', minHeight: '100vh' }}>
-      <Card style={{ marginBottom: '20px' }}>
-        <Title level={3}>单词表导入</Title>
-        <Paragraph>请上传一个包含单词的 CSV 文件，文件内容将由 AI 处理后导入数据库。</Paragraph>
+  <div style={{ padding: '40px', backgroundColor: '#f0f2f5', minHeight: '100vh', display: 'flex', justifyContent: 'center' }}>
+    <div style={{ maxWidth: 1000, width: '100%' }}>
+      {/* 单词导入 */}
+      <Card
+        style={{ marginBottom: '24px', borderRadius: 8, boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}
+        bodyStyle={{ padding: '24px' }}
+      >
+        <Title level={3}>📥 单词表导入</Title>
+        <Paragraph>请上传一个包含单词的 CSV 文件，内容将由 AI 处理后导入数据库。</Paragraph>
         <Spin spinning={loading}>
-          <Upload
+          <Dragger
+            name="file"
+            multiple={false}
+            showUploadList={false}
             beforeUpload={beforeCSVUpload}
             customRequest={({ file }) => handleCSVUpload(file as File)}
-            showUploadList={false}
+            accept=".csv"
+            style={{
+              borderRadius: 8,
+              padding: 20,
+              backgroundColor: '#fafafa',
+            }}
           >
-            <Button type="primary" icon={<UploadOutlined />} loading={loading}>
-              选择 CSV 文件导入
-            </Button>
-          </Upload>
+            <p className="ant-upload-drag-icon">
+              <InboxOutlined style={{ fontSize: 48, color: '#1890ff' }} />
+            </p>
+            <p className="ant-upload-text">点击或将 CSV 文件拖拽到此区域上传</p>
+            <p className="ant-upload-hint">仅支持 .csv 格式，上传后将由 AI 自动解析</p>
+          </Dragger>
         </Spin>
       </Card>
-      <Card style={{ marginBottom: '20px' }}>
-        <Title level={3}>单词查询</Title>
-        <Space direction="horizontal" style={{ width: '100%', marginBottom: '16px' }}>
+
+      {/* 单词查询 */}
+      <Card
+        style={{ marginBottom: '24px', borderRadius: 8, boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}
+        bodyStyle={{ padding: '24px' }}
+      >
+        <Title level={3}>🔍 单词查询</Title>
+        <Space
+          direction="horizontal"
+          style={{ width: '100%', marginBottom: '20px', display: 'flex', gap: '16px' }}
+          wrap
+        >
           <Search
-            placeholder="输入单词"
+            placeholder="输入英文单词"
             value={searchWord}
             onChange={(e) => setSearchWord(e.target.value)}
-            style={{ width: '50%' }}
+            style={{ flex: 1, minWidth: 200 }}
+            size="large"
+            allowClear
           />
           <Search
             placeholder="输入中文释义"
             value={searchdefinition}
             onChange={(e) => setSearchdefinition(e.target.value)}
-            style={{ width: '50%' }}
+            style={{ flex: 1, minWidth: 200 }}
+            size="large"
+            allowClear
           />
         </Space>
         <List
+          bordered
           dataSource={searchResults}
           renderItem={(item) => (
-            <List.Item onClick={() => handleWordClick(item.word)} style={{ cursor: 'pointer' }}>
+            <List.Item
+              onClick={() => handleWordClick(item.word)}
+              style={{ cursor: 'pointer', padding: '12px 16px' }}
+            >
               <Text strong>{item.word}</Text> - {item.definition}
             </List.Item>
           )}
         />
+
+        {/* 单词详情 */}
         {selectedWordDetails && (
-          <Card title={`${selectedWordDetails.word} 详情`} style={{ marginTop: '16px' }}>
-            <Text type="secondary">音标: {selectedWordDetails.phonetic}</Text>
-            <br />
-            <Text type="secondary">词性: {selectedWordDetails.part_of_speech}</Text>
-            <br />
-            <Text type="secondary">释义: {selectedWordDetails.definition}</Text>
-            <br />
-            <Text type="secondary">例句: {selectedWordDetails.examples}</Text>
-            <br />
-            <Text type="secondary">近义词: {selectedWordDetails.synonyms}</Text>
+          <Card
+            title={`📚 ${selectedWordDetails.word} 详情`}
+            style={{ marginTop: '24px', borderRadius: 8 }}
+            type="inner"
+          >
+            <Descriptions column={1} bordered size="small">
+              <Descriptions.Item label="音标">{selectedWordDetails.phonetic || '—'}</Descriptions.Item>
+              <Descriptions.Item label="词性">{selectedWordDetails.part_of_speech || '—'}</Descriptions.Item>
+              <Descriptions.Item label="释义">{selectedWordDetails.definition || '—'}</Descriptions.Item>
+              <Descriptions.Item label="例句">{selectedWordDetails.examples || '—'}</Descriptions.Item>
+              <Descriptions.Item label="近义词">{selectedWordDetails.synonyms || '—'}</Descriptions.Item>
+            </Descriptions>
           </Card>
         )}
       </Card>
     </div>
+  </div>
   );
 };
 
