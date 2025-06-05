@@ -32,10 +32,17 @@ export async function getInitialState(): Promise<{
         throw new Error('用户未认证');
       }
 
+      // 从users表中获取用户名
+      const { data: userData, error: userError } = await supabase
+        .from('users')
+        .select('username')
+        .eq('id', user.id)
+        .single();
+
       // 映射 Supabase 用户数据到系统格式
       const currentUser: API.CurrentUser = {
         id: user.id,
-        name: user.user_metadata?.name || user.email?.split('@')[0] || '匿名用户',
+        name: userData?.username || user.email?.split('@')[0] || '匿名用户',
         avatar: user.user_metadata?.avatar || defaultSettings.logo,
         email: user.email,
         // 扩展其他业务字段...

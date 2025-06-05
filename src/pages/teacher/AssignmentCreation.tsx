@@ -11,6 +11,7 @@ import {
 } from '@ant-design/pro-components';
 import { Card, message, Form } from 'antd';
 import supabase from '@/supabaseClient';
+import { history } from '@umijs/max';
 
 interface TaskContent {
   wordCount?: number;
@@ -54,6 +55,37 @@ const ConditionalField: React.FC<{
 const AssignmentCreation: React.FC = () => {
   const [readingQuestions, setReadingQuestions] = useState<Question[]>([]);
   const [writingQuestions, setWritingQuestions] = useState<Question[]>([]);
+
+  // 检查用户权限
+  useEffect(() => {
+    const checkUserPermission = async () => {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) {
+          message.warning('请先登录');
+          return;
+        }
+
+        // 检查用户角色
+        const { data, error } = await supabase
+          .from('users')
+          .select('role')
+          .eq('id', user.id)
+          .single();
+
+        if (error || !data || (data.role !== 'admin' && data.role !== 'teacher')) {
+          message.warning('无权限访问此页面');
+          history.push('/');
+          return;
+        }
+      } catch (err) {
+        console.error('权限验证失败:', err);
+        message.error('权限验证失败');
+      }
+    };
+
+    checkUserPermission();
+  }, []);
 
   useEffect(() => {
     // 获取阅读题目列表
@@ -224,4 +256,4 @@ const AssignmentCreation: React.FC = () => {
   );
 };
 
-export default AssignmentCreation; 
+export default AssignmentCreation;

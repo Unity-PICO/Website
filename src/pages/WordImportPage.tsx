@@ -5,6 +5,7 @@ import React, { useState, useEffect } from 'react';
 import supabase from '../supabaseClient'; 
 import Fuse from 'fuse.js'; // 引入 fuse.js
 import { CozeAPI, ChatEventType, RoleType } from '@coze/api';
+import { history } from '@umijs/max';
 const { Title, Paragraph, Text } = Typography;
 const { Search } = Input;
 const { Dragger } = Upload;
@@ -36,17 +37,32 @@ const WordImportPage: React.FC = () => {
   const [searchResults, setSearchResults] = useState<wordItem[]>([]);  // 搜索结果
   const [selectedWordDetails, setSelectedWordDetails] = useState<wordItem | null>(null);  // 选中的单词详情
 
-  // 获取用户 ID
-  const fetchUserId = async () => {
-    const { data: { user }, error } = await supabase.auth.getUser();
-    if (error) {
-      console.error('获取用户信息失败:', error);
-      message.error('获取用户信息失败，请重新登录');
-    } else if (user) {
+  // 检查用户权限
+  const checkUserPermission = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        message.warning('请先登录');
+        return;
+      }
+
+      // 检查用户角色
+      const { data, error } = await supabase
+        .from('users')
+        .select('role')
+        .eq('id', user.id)
+        .single();
+
+      if (error || !data || (data.role !== 'admin' && data.role !== 'teacher')) {
+        message.warning('无权限访问此页面');
+        history.push('/');
+        return;
+      }
+
       setUserId(user.id);
-    } else {
-      console.log('用户未登录');
-      message.warning('请先登录再导入单词');
+    } catch (err) {
+      console.error('权限验证失败:', err);
+      message.error('权限验证失败');
     }
   };
 
@@ -65,8 +81,8 @@ const WordImportPage: React.FC = () => {
     }
   };
 
-  // 在组件挂载时获取用户 ID
-  useEffect(() => {fetchUserId();}, []);
+  // 在组件挂载时检查用户权限
+  useEffect(() => {checkUserPermission();}, []);
 
   // 在组件挂载时获取所有单词数据
   useEffect(() => {fetchAllWords();}, []);

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Row, Col, Button, Space, List, message, Card, Modal } from 'antd';
 import { useTokenWithPat } from '@/hook';
+import { useModel } from 'umi';
 import supabase from '@/supabaseClient';
 import {
     AudioMutedOutlined,
@@ -68,6 +69,7 @@ function SpeakingPractice() {
     const [isGettingAISummary, setIsGettingAISummary] = useState(false);
 
     const { getToken } = useTokenWithPat();
+    const { initialState } = useModel('@@initialState');
 
     // 获取AI总结
     const getAISummary = async (finalChatHistory: any) => {
@@ -132,8 +134,7 @@ function SpeakingPractice() {
                 }
             }
             
-            // 显示AI总结模态框
-            setShowAISummary(true);
+            // 模态框已在handleDisconnect中显示，这里不需要重复设置
             
         } catch (error) {
             console.error('获取AI总结失败:', error);
@@ -332,6 +333,61 @@ function SpeakingPractice() {
         }
     };
 
+    // 保存学习记录到数据库
+    const saveLearningRecord = async (practiceCount: number) => {
+        try {
+            const userId = initialState?.currentUser?.id;
+            if (!userId) {
+                console.warn('用户未登录，无法保存学习记录');
+                return;
+            }
+
+            const today = new Date().toISOString().split('T')[0];
+            
+            // 先检查今天是否已有记录
+            const { data: existingRecord, error: checkError } = await supabase
+                .from('user_learning_records')
+                .select('*')
+                .eq('user_id', userId)
+                .eq('module_type', 'speaking')
+                .eq('finish_date', today)
+                .single();
+
+            if (checkError && checkError.code !== 'PGRST116') {
+                throw checkError;
+            }
+
+            if (existingRecord) {
+                // 如果今天已有记录，更新activity（累加练习次数）
+                const { error: updateError } = await supabase
+                    .from('user_learning_records')
+                    .update({ 
+                        activity: existingRecord.activity + practiceCount
+                    })
+                    .eq('id', existingRecord.id);
+
+                if (updateError) throw updateError;
+                console.log('口语练习记录已更新');
+            } else {
+                // 如果今天没有记录，创建新记录
+                const { error: insertError } = await supabase
+                    .from('user_learning_records')
+                    .insert([{
+                        user_id: userId,
+                        module_type: 'speaking',
+                        activity: practiceCount,
+                        finish_date: today
+                    }]);
+
+                if (insertError) throw insertError;
+                console.log('口语练习记录已创建');
+            }
+        } catch (error) {
+            console.error('保存学习记录失败:', error);
+            // 不显示错误消息给用户，避免影响用户体验
+        }
+    };
+
     // 处理断开连接
     const handleDisconnect = async () => {
         try {
@@ -350,8 +406,19 @@ function SpeakingPractice() {
             console.log('=== 聊天记录 ===');
             console.log(JSON.stringify(finalChatHistory, null, 2));
             
-            // 如果有聊天记录，获取AI总结
+            // 保存学习记录到数据库（以对话轮次数作为练习量）
+            const userMessageCount = finalChatHistory.messages.filter(msg => msg.role === 'user').length;
+            if (userMessageCount > 0) {
+                await saveLearningRecord(userMessageCount);
+            }
+            
+            // 如果有聊天记录，立即显示AI总结模态框并开始加载
             if (finalChatHistory.messages.length > 0) {
+                // 立即显示模态框和加载状态
+                setShowAISummary(true);
+                setIsGettingAISummary(true);
+                
+                // 然后获取AI总结
                 await getAISummary(finalChatHistory);
             }
             
@@ -385,13 +452,100 @@ function SpeakingPractice() {
             open={showAISummary}
             onCancel={() => setShowAISummary(false)}
             onOk={() => setShowAISummary(false)}
-            width={600}
+            width={700}
             confirmLoading={isGettingAISummary}
+            style={{ top: 20 }}
         >
             {isGettingAISummary ? (
-                <div style={{ textAlign: 'center', padding: '40px 0' }}>
-                    <LoadingOutlined style={{ fontSize: 24, marginBottom: 16 }} spin />
-                    <p>正在生成AI总结，请稍候...</p>
+                <div style={{ 
+                    textAlign: 'center', 
+                    padding: '60px 40px',
+                    background: 'linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%)',
+                    borderRadius: '12px',
+                    margin: '-24px -24px 24px -24px'
+                }}>
+                    {/* 主要加载动画 */}
+                    <div style={{
+                        position: 'relative',
+                        display: 'inline-block',
+                        marginBottom: 32
+                    }}>
+                        {/* 外圈旋转动画 */}
+                        <div style={{
+                            width: 80,
+                            height: 80,
+                            border: '4px solid #e8f4fd',
+                            borderTop: '4px solid #1890ff',
+                            borderRadius: '50%',
+                            animation: 'spin 1s linear infinite',
+                            position: 'relative'
+                        }}>
+                            {/* 内圈AI图标 */}
+                            <div style={{
+                                position: 'absolute',
+                                top: '50%',
+                                left: '50%',
+                                transform: 'translate(-50%, -50%)'
+                            }}>
+                                <RobotOutlined style={{ 
+                                    fontSize: 32, 
+                                    color: '#1890ff'
+                                }} />
+                            </div>
+                        </div>
+                    </div>
+                    
+                    {/* 标题文字 */}
+                    <h3 style={{ 
+                        fontSize: 20, 
+                        fontWeight: 600, 
+                        color: '#1890ff',
+                        marginBottom: 12,
+                        letterSpacing: '0.5px'
+                    }}>
+                        AI 智能分析中
+                    </h3>
+                    
+                    {/* 描述文字 */}
+                    <p style={{ 
+                        fontSize: 16, 
+                        color: '#666',
+                        marginBottom: 24,
+                        lineHeight: 1.6
+                    }}>
+                        正在分析您的口语表现，生成个性化评分报告...
+                    </p>
+                    
+                    {/* 进度指示器 */}
+                    <div style={{
+                        display: 'flex',
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        gap: 8
+                    }}>
+                        {[1, 2, 3, 4].map((item, index) => (
+                            <div
+                                key={item}
+                                style={{
+                                    width: 8,
+                                    height: 8,
+                                    borderRadius: '50%',
+                                    backgroundColor: '#1890ff',
+                                    animation: `bounce 1.4s ease-in-out ${index * 0.16}s infinite both`
+                                }}
+                            />
+                        ))}
+                    </div>
+                    
+                    {/* 提示文字 */}
+                    <p style={{ 
+                        fontSize: 14, 
+                        color: '#999',
+                        marginTop: 20,
+                        fontStyle: 'italic'
+                    }}>
+                        预计需要 10-30 秒，请耐心等待
+                    </p>
                 </div>
             ) : (
                 <>
@@ -401,7 +555,6 @@ function SpeakingPractice() {
                                 <p>语法得分：{aiSummaryData.grammarScore}</p>
                                 <p>词汇得分：{aiSummaryData.vocabularyScore}</p>
                                 <p>流利度得分：{aiSummaryData.fluencyScore}</p>
-                                <p>发音得分：{aiSummaryData.pronunciationScore}</p>
                             </>
                         ) : (
                             <p>暂无评分数据</p>
@@ -412,6 +565,23 @@ function SpeakingPractice() {
                     </Card>
                 </>
             )}
+            
+            {/* 添加CSS动画样式 */}
+             <style jsx>{`
+                 @keyframes spin {
+                     0% { transform: rotate(0deg); }
+                     100% { transform: rotate(360deg); }
+                 }
+                 
+                 @keyframes bounce {
+                     0%, 80%, 100% {
+                         transform: scale(0);
+                     }
+                     40% {
+                         transform: scale(1);
+                     }
+                 }
+             `}</style>
         </Modal>
     );
 

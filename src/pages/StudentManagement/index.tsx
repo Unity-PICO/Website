@@ -79,11 +79,12 @@ const StudentManagement: React.FC = () => {
         }
         console.log('userid',user.id)
         const { data, error } = await supabase
-          .from('teacher_students')
-          .select('*')
-          .eq('teacher_id', user.id);
+          .from('users')
+          .select('role')
+          .eq('id', user.id)
+          .single();
 
-        if (error || !data || data.length === 0) {
+        if (error || !data || data.role !== 'teacher' && data.role !== 'admin') {
           message.warning('无教师权限');
           navigate('/');
           return;

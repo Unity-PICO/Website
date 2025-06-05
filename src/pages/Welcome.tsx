@@ -81,7 +81,7 @@ const InfoCard: React.FC<{
   );
 };
 
-const DaysStreakCard = ({ days = 0 }) => {
+const MotivationCard = () => {
   const { token } = theme.useToken();
   return (
     <Card
@@ -111,36 +111,21 @@ const DaysStreakCard = ({ days = 0 }) => {
           </div>
         </Col>
         <Col>
-          <Statistic
-            title={
-              <span style={{
-                color: 'rgba(255,255,255,0.8)',
-                fontSize: 16
-              }}>
-                连续练习天数
-              </span>
-            }
-            value={days}
-            valueStyle={{
-              color: '#fff',
-              fontSize: 42,
-              fontWeight: 700,
-              textShadow: '0 2px 4px rgba(0,0,0,0.15)'
-            }}
-            formatter={(value) => (
-              <CountUp
-                end={value}
-                duration={1.5}
-                separator=","
-              />
-            )}
-          />
           <div style={{
-            marginTop: 8,
-            color: 'rgba(255,255,255,0.8)',
-            fontSize: 12
+            color: '#fff',
+            fontSize: 20,
+            fontWeight: 700,
+            textShadow: '0 2px 4px rgba(0,0,0,0.15)',
+            marginBottom: 8
           }}>
-            再接再厉！🔥
+            🌟 追求卓越，永不止步
+          </div>
+          <div style={{
+            color: 'rgba(255,255,255,0.9)',
+            fontSize: 14,
+            lineHeight: 1.4
+          }}>
+            每一次练习都让你更接近梦想！
           </div>
         </Col>
       </Row>
@@ -163,7 +148,7 @@ const Welcome: React.FC = () => {
   const { token } = theme.useToken();
   const { initialState } = useModel('@@initialState');
   const [showGoalSetting, setShowGoalSetting] = useState(false);
-  const [daysStreak, setDaysStreak] = useState(7); // 模拟7天连胜
+
 
   return (
     <PageContainer>
@@ -193,7 +178,7 @@ const Welcome: React.FC = () => {
               />
             </Col>
             <Col span={8}>
-              <DaysStreakCard days={daysStreak}/>
+              <MotivationCard />
             </Col>
           </Row>
         </div>

@@ -49,13 +49,14 @@ const AdminWordlistPage: React.FC = () => {
 
                 // 检查管理员权限
                 const { data, error } = await supabase
-                   .from('admin_users')
-                   .select('id')
-                   .eq('id', session.session.user.id);
+                   .from('users')
+                   .select('role')
+                   .eq('id', session.session.user.id)
+                   .single();
 
                 if (error) throw error;
 
-                if (data.length === 0) {
+                if (!data || data.role !== 'admin') {
                     message.warning('你不是管理员');
                     navigate('/');
                     return;

@@ -88,7 +88,7 @@ export default [
       },
       {
         path: '/speaking/question-practice',
-        name: '日常练习',
+        name: '日常练习（开发中）',
         component: './SpeakingQuestionPractice',
         icon:'AudioOutlined',
       },
@@ -170,6 +170,11 @@ export default [
         path: '/teacher/assignments',
         name: '发布任务',
         component: './teacher/AssignmentCreation',
+      },
+      {
+        path: '/teacher/assignment-management',
+        name: '任务管理',
+        component: './teacher/AssignmentManagement',
       },
       {
         path: '/teacher/student-management',

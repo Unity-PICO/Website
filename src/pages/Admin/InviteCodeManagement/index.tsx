@@ -71,11 +71,22 @@ const InviteCodeManagement: React.FC = () => {
         return;
       }
 
-      // 这里可以添加更严格的管理员权限检查
-      // 例如检查用户的角色或特定权限
+      // 检查用户角色
+      const { data, error } = await supabase
+        .from('users')
+        .select('role')
+        .eq('id', user.id)
+        .single();
+
+      if (error || !data || data.role !== 'admin') {
+        message.warning('无权限访问此页面，仅限管理员');
+        history.push('/');
+        return;
+      }
     } catch (error) {
       console.error('权限检查失败:', error);
       message.error('权限检查失败');
+      history.push('/');
     }
   };
 

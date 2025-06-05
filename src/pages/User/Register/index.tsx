@@ -14,7 +14,7 @@ import Settings from '../../../../config/defaultSettings';
 import React, { useState, useRef } from 'react';
 import { createStyles } from 'antd-style';
 import supabase from '../supabaseClient';
-import { validateInviteCode, recordInviteCodeUsage } from '@/services/inviteCode';
+import { validateInviteCode } from '@/services/inviteCode';
 import Footer from '@/components/Footer';
 import type { ProFormInstance } from '@ant-design/pro-components';
 
@@ -81,6 +81,7 @@ const RegisterMessage: React.FC<{
 };
 
 interface RegisterParams {
+  username: string;
   email: string;
   password: string;
   confirmPassword: string;
@@ -125,7 +126,8 @@ const Register: React.FC = () => {
         return;
       }
       
-      // 邀请码验证成功
+      // 邀请码验证成功，获取角色信息
+      const inviteCodeRole = inviteCodeValidation.data!.ROLE;
 
       // 注册用户
       const { data: authData, error: authError } = await supabase.auth.signUp({
@@ -145,12 +147,22 @@ const Register: React.FC = () => {
       }
 
       if (authData.user) {
-        // 记录邀请码使用
-        await recordInviteCodeUsage(
-          inviteCodeValidation.data!.id,
-          authData.user.id,
-          values.email
-        );
+        // 将用户信息插入到users表中
+        const { error: userInsertError } = await supabase
+          .from('users')
+          .insert({
+            id: authData.user.id,
+            username: values.username,
+            role: inviteCodeRole
+          });
+
+        if (userInsertError) {
+          setRegisterState({
+            status: 'error',
+            message: '用户信息保存失败，请重试',
+          });
+          return;
+        }
 
         setRegisterState({
           status: 'success',
@@ -219,6 +231,29 @@ const Register: React.FC = () => {
               {
                 required: true,
                 message: '请输入邀请码！',
+              },
+            ]}
+          />
+
+          <ProFormText
+            name="username"
+            fieldProps={{
+              size: 'large',
+              prefix: <UserOutlined />,
+            }}
+            placeholder="请输入用户名"
+            rules={[
+              {
+                required: true,
+                message: '请输入用户名！',
+              },
+              {
+                min: 2,
+                message: '用户名至少需要2位！',
+              },
+              {
+                max: 20,
+                message: '用户名不能超过20位！',
               },
             ]}
           />
