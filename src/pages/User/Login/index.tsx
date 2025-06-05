@@ -359,6 +359,20 @@ const Login: React.FC = () => {
               <FormattedMessage id="pages.login.forgotPassword" defaultMessage="忘记密码" />
             </a>
           </div>
+          <div
+            style={{
+              marginTop: 24,
+              textAlign: 'center',
+            }}
+          >
+            <span>还没有账户？</span>
+            <a
+              onClick={() => history.push('/user/register')}
+              style={{ marginLeft: 8 }}
+            >
+              <FormattedMessage id="pages.login.registerAccount" defaultMessage="注册账户" />
+            </a>
+          </div>
         </LoginForm>
       </div>
       <Footer />

@@ -28,7 +28,7 @@ const TestPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [articles, setArticles] = useState<ReadingArticle[]>([]);
   const [questionsMap, setQuestionsMap] = useState<{ [key: string]: ReadingQuestion[] }>({});
-  const [userAnswers, setUserAnswers] = useState<{ [key: string]: string | string[] }>({});
+  const [userAnswers, setUserAnswers] = useState<{ [articleId: string]: { [questionId: string]: string | string[] } }>({});
   const [activeArticleId, setActiveArticleId] = useState<string>();
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
 
@@ -85,20 +85,19 @@ const TestPage: React.FC = () => {
   const handleAnswer = (questionId: string, value: string | string[]) => {
     if (!activeArticleId) return;
 
-    // 使用文章ID+题目ID作为复合键
-    const compoundKey = `${activeArticleId}_${questionId}`;
-
     setUserAnswers(prev => ({
       ...prev,
-      [compoundKey]: value
+      [activeArticleId]: {
+        ...(prev[activeArticleId] || {}),
+        [questionId]: value
+      }
     }));
   };
 
   const getCurrentAnswer = () => {
     if (!activeArticleId || !currentQuestion) return undefined;
 
-    const compoundKey = `${activeArticleId}_${currentQuestion.id}`;
-    return userAnswers[compoundKey];
+    return userAnswers[activeArticleId]?.[currentQuestion.id];
   };
 
   // 获取当前文章的题目列表
@@ -113,8 +112,8 @@ const TestPage: React.FC = () => {
   };
 
    const getQuestionStatus = (questionId: string) => {
-    const compoundKey = `${activeArticleId}_${questionId}`;
-    return userAnswers[compoundKey] ? 'answered' : 'unanswered';
+    if (!activeArticleId) return 'unanswered';
+    return userAnswers[activeArticleId]?.[questionId] ? 'answered' : 'unanswered';
   };
 
   // 题目导航处理
@@ -135,56 +134,66 @@ const TestPage: React.FC = () => {
       return;
     }
 
-    // 获取当前文章所有问题
-    const currentQuestions = questionsMap[activeArticleId || ''] || [];
-    const currentArticleAnswers = Object.entries(userAnswers)
-        .filter(([key]) => key.startsWith(`${activeArticleId}_`))
-        .reduce((acc, [key, value]) => ({
-          ...acc,
-          [key.split('_')[1]]: value // 提取纯题目ID
-        }), {} as { [key: string]: string | string[] });
+    const allSubmissions: any[] = [];
+    const articlesToUpdateLearningRecord = new Set<string>();
 
-    // 构建符合表结构的提交数据
-    const submissions = currentQuestions.map(question => {
-      const userAnswer = currentArticleAnswers[question.id];
-      const correctAnswers = question.correct_answers.values || [];
+    // 遍历所有已作答的文章
+    for (const articleIdStr in userAnswers) {
+      if (userAnswers.hasOwnProperty(articleIdStr)) {
+        const articleAnswers = userAnswers[articleIdStr];
+        const articleQuestions = questionsMap[articleIdStr] || [];
 
-      // 转换用户答案为标准化格式
-      let userResponse: string[];
-      if (question.question_type === 'fill_in_blank') {
-        userResponse = [userAnswer as string || ''];
-      } else if (question.question_type === 'multiple_choice') {
-        userResponse = Array.isArray(userAnswer) ? [...userAnswer].sort() : [];
-      } else {
-        // 单选题
-        userResponse = userAnswer ? [userAnswer as string] : [];
+        if (articleQuestions.length === 0) continue; // 如果该文章没有题目，则跳过
+
+        const articleSubmissions = articleQuestions.map(question => {
+          const userAnswer = articleAnswers[question.id];
+          const correctAnswers = question.correct_answers.values || [];
+
+          // 转换用户答案为标准化格式
+          let userResponse: string[];
+          if (question.question_type === 'fill_in_blank') {
+            userResponse = [userAnswer as string || ''];
+          } else if (question.question_type === 'multiple_choice') {
+            userResponse = Array.isArray(userAnswer) ? [...userAnswer].sort() : [];
+          } else {
+            // 单选题
+            userResponse = userAnswer ? [userAnswer as string] : [];
+          }
+
+          // 转换正确答案为标准化格式
+          const correctResponse = Array.isArray(correctAnswers) ? [...correctAnswers].sort() : [];
+
+          return {
+            user_id: userId,
+            question_id: parseInt(question.id, 10),
+            article_id: parseInt(articleIdStr, 10),
+            response_data: userAnswer || null,
+            is_correct: JSON.stringify(userResponse) === JSON.stringify(correctResponse),
+            time_spent: 90, // 示例值，需替换实际计时逻辑
+            created_at: new Date().toISOString(),
+            article_groups: groupId // 假设所有提交都属于当前 groupId
+          };
+        });
+        allSubmissions.push(...articleSubmissions);
+        articlesToUpdateLearningRecord.add(articleIdStr); // 记录已提交答案的文章ID，用于更新学习记录
       }
+    }
 
-      // 转换正确答案为标准化格式
-      const correctResponse = Array.isArray(correctAnswers) ? [...correctAnswers].sort() : [];
-
-      return {
-        user_id: userId,
-        question_id: parseInt(question.id, 10),
-        article_id: parseInt(activeArticleId || '0', 10),
-        response_data: userAnswer || null,
-        is_correct: JSON.stringify(userResponse) === JSON.stringify(correctResponse),
-        time_spent: 90, // 示例值，需替换实际计时逻辑
-        created_at: new Date().toISOString(),
-        article_groups: groupId
-      };
-    });
+    if (allSubmissions.length === 0) {
+      message.info('没有需要提交的答案');
+      return;
+    }
 
     // 批量插入数据
     const { error } = await supabase
       .from('user_responses_reading')
-      .insert(submissions);
+      .insert(allSubmissions);
 
     if (error) throw error;
 
-    // 更新用户学习记录
+    // 更新用户学习记录 (基于 groupId，而不是单个 articleId)
     const today = new Date().toISOString().split('T')[0];
-    
+
     // 先检查今天是否已有记录
     const { data: existingRecord, error: checkError } = await supabase
       .from('user_learning_records')
@@ -194,14 +203,14 @@ const TestPage: React.FC = () => {
       .eq('finish_date', today)
       .single();
 
-    if (checkError && checkError.code !== 'PGRST116') {
+    if (checkError && checkError.code !== 'PGRST116') { // PGRST116: no rows found
       throw checkError;
     }
 
     if (existingRecord) {
       // 如果今天已有记录，更新activity，将新的groupid添加到现有记录中
       const existingGroups = existingRecord.activity ? existingRecord.activity.split(',') : [];
-      if (!existingGroups.includes(groupId)) {
+      if (groupId && !existingGroups.includes(groupId)) {
         const updatedGroups = [...existingGroups, groupId].join(',');
         const { error: updateError } = await supabase
           .from('user_learning_records')
@@ -214,20 +223,21 @@ const TestPage: React.FC = () => {
       }
     } else {
       // 如果今天没有记录，创建新记录
-      const { error: insertError } = await supabase
-        .from('user_learning_records')
-        .insert([{
-          user_id: userId,
-          module_type: 'reading',
-          activity: groupId,
-          finish_date: today
-        }]);
-
-      if (insertError) throw insertError;
+      if (groupId) {
+        const { error: insertError } = await supabase
+          .from('user_learning_records')
+          .insert([{
+            user_id: userId,
+            module_type: 'reading',
+            activity: groupId, // 使用当前的 groupId
+            finish_date: today
+          }]);
+        if (insertError) throw insertError;
+      }
     }
 
-    message.success(`成功提交 ${submissions.length} 题答案`);
-    setUserAnswers({}); // 清空当前答案
+    message.success(`成功提交 ${allSubmissions.length} 题答案`);
+    setUserAnswers({}); // 清空所有答案
 
   } catch (error) {
     console.error('提交错误:', error);
@@ -237,6 +247,8 @@ const TestPage: React.FC = () => {
 
   // 获取当前激活的文章
   const activeArticle = articles.find(article => article.id === activeArticleId);
+  const isLastArticle = activeArticleId === articles[articles.length - 1]?.id;
+  const isLastQuestionOfArticle = currentQuestionIndex === totalQuestions - 1;
 
   return (
     <Spin spinning={loading}>
@@ -476,18 +488,20 @@ const TestPage: React.FC = () => {
             </div>
 
             {/* 提交按钮区 */}
-            <div className="p-4 border-t bg-gray-50">
-              <div className="max-w-3xl mx-auto text-center">
-                <Button
-                  type="primary"
-                  size="large"
-                  onClick={handleSubmit}
-                  className="w-48 h-12 text-lg"
-                >
-                  提交答案
-                </Button>
+            {isLastArticle && isLastQuestionOfArticle && (
+              <div className="p-4 border-t bg-gray-50">
+                <div className="max-w-3xl mx-auto text-center">
+                  <Button
+                    type="primary"
+                    size="large"
+                    onClick={handleSubmit}
+                    className="w-48 h-12 text-lg"
+                  >
+                    提交答案
+                  </Button>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
       </div>

@@ -1,7 +1,7 @@
 import supabase from '@/supabaseClient';
-import { HistoryOutlined, RocketOutlined } from '@ant-design/icons';
-import { Button, Card, List, Modal, Skeleton, Tag } from 'antd';
-import React, { useEffect, useState } from 'react';
+import { RocketOutlined, PlayCircleOutlined } from '@ant-design/icons'; // 添加 PlayCircleOutlined
+import { Button, Card, List, Modal, Skeleton, Tag, Input } from 'antd'; // 引入 Input
+import React, { useEffect, useState, useMemo } from 'react'; // 引入 useMemo
 import { useNavigate } from 'react-router-dom';
 import './GroupSelection.less'; // 新建样式文件
 
@@ -30,6 +30,7 @@ const getDifficultyColor = (difficulty: string) => {
 const GroupSelection: React.FC = () => {
   const [groupList, setGroupList] = useState<ReadingGroup[]>([]);
   const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState(''); // 新增搜索词状态
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -45,6 +46,16 @@ const GroupSelection: React.FC = () => {
     fetchGroups();
   }, []);
 
+  // 使用 useMemo 优化过滤性能
+  const filteredGroupList = useMemo(() => {
+    if (!searchTerm) {
+      return groupList;
+    }
+    return groupList.filter((group) =>
+      group.group_name.toLowerCase().includes(searchTerm.toLowerCase()),
+    );
+  }, [groupList, searchTerm]);
+
   const handleGroupSelect = (groupId: string) => {
     Modal.confirm({
       title: '确认选择',
@@ -59,9 +70,18 @@ const GroupSelection: React.FC = () => {
 
   return (
     <div className="group-selection-container">
-      <h2 className="page-title">
-        选择题目组 <RocketOutlined />
-      </h2>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+        <h2 className="page-title" style={{ marginBottom: 0 }}>
+          选择题目组 <RocketOutlined />
+        </h2>
+        <Input.Search
+          placeholder="搜索题目组名称"
+          allowClear
+          onSearch={(value) => setSearchTerm(value)}
+          onChange={(e) => setSearchTerm(e.target.value)} // 实时搜索
+          style={{ width: 300 }}
+        />
+      </div>
 
       {loading ? (
         <Skeleton active paragraph={{ rows: 10 }} style={{ width: '100%', maxWidth: 800 }} />
@@ -76,12 +96,12 @@ const GroupSelection: React.FC = () => {
             xl: 4,
             xxl: 4,
           }}
-          dataSource={groupList}
+          dataSource={filteredGroupList} // 使用过滤后的列表
           renderItem={(group: ReadingGroup) => (
             <List.Item>
               <Card
                 hoverable
-                className="group-card"
+                className="group-card elevated-card" // 添加 elevated-card 类名用于自定义阴影等
                 cover={
                   <div className="card-header">
                     <span className="group-name">{group.group_name}</span>
@@ -92,16 +112,12 @@ const GroupSelection: React.FC = () => {
                 }
               >
                 <div className="card-content">
-                  <p className="description">{group.description}</p>
-                  <div className="meta-info">
-                    <span className="member-count">
-                      <HistoryOutlined /> 做过 {group.member_count || 0} 次
-                    </span>
-                  </div>
+                  <p className="description styled-description">{group.description}</p> {/* 添加 styled-description 类名 */}
                 </div>
                 <Button
                   type="primary"
                   shape="round"
+                  icon={<PlayCircleOutlined />} // 添加图标
                   className="select-button"
                   onClick={() => handleGroupSelect(group.id)}
                   block

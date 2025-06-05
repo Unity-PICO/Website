@@ -55,16 +55,102 @@ function SpeakingPractice() {
     const [isSupportVideo, setIsSupportVideo] = useState(false);
     // 是否显示 AI 总结界面
     const [showAISummary, setShowAISummary] = useState(false);
-    // AI 总结模拟数据
+    // AI 总结数据
     const [aiSummaryData, setAISummaryData] = useState({
-        grammarScore: 7.5,
-        vocabularyScore: 7.0,
-        fluencyScore: 6.5,
-        pronunciationScore: 7.0,
-        overallSuggestions: "你的语法掌握较好，但在词汇运用上可以更加丰富多样，流利度方面可以注意语速的均匀，发音部分个别单词需要注意重音。"
+        grammarScore: null,
+        vocabularyScore: null,
+        fluencyScore: null,
+        pronunciationScore: null,
+        overallSuggestions: ""
     });
+    
+    // 是否正在获取AI总结
+    const [isGettingAISummary, setIsGettingAISummary] = useState(false);
 
     const { getToken } = useTokenWithPat();
+
+    // 获取AI总结
+    const getAISummary = async (finalChatHistory: any) => {
+        try {
+            setIsGettingAISummary(true);
+            
+            // 将聊天记录转换为字符串格式
+            const chatContent = finalChatHistory.messages.map((msg: any) => 
+                `${msg.role === 'user' ? '用户' : 'AI助手'}: ${msg.content}`
+            ).join('\n');
+            
+            const apiClient = new CozeAPI({
+                token: 'pat_72SifA1D2Yt4vdveEhTdRaVuYsMp16FlMLSFyk6YePJnWJnGcpsYiIdBJZnjgEsS',
+                baseURL: 'https://api.coze.cn',
+                allowPersonalAccessTokenInBrowser: true,
+            });
+            
+            const res = await apiClient.chat.stream({
+                bot_id: '7511377867536695307',
+                user_id: finalChatHistory.sessionId || 'default_user',
+                additional_messages: [
+                    {
+                        "content_type": "text",
+                        "role": "user",
+                        "type": "question",
+                        "content": chatContent
+                    }
+                ],
+            });
+            
+            // 处理流式返回数据，只获取第一个conversation.message.completed的消息
+            for await (const chunk of res) {
+                if (chunk.event === 'conversation.message.completed' && 
+                    chunk.data && 
+                    chunk.data.role === 'assistant' && 
+                    chunk.data.type === 'answer' && 
+                    chunk.data.content) {
+                    
+                    try {
+                        // 尝试解析JSON格式的评分数据
+                        const summaryData = JSON.parse(chunk.data.content);
+                        setAISummaryData({
+                            grammarScore: summaryData.grammarScore,
+                            vocabularyScore: summaryData.vocabularyScore,
+                            fluencyScore: summaryData.fluencyScore,
+                            pronunciationScore: summaryData.pronunciationScore,
+                            overallSuggestions: summaryData.overallSuggestions || chunk.data.content
+                        });
+                    } catch (e) {
+                        // 如果不是JSON格式，直接使用文本内容
+                        setAISummaryData({
+                            grammarScore: null,
+                            vocabularyScore: null,
+                            fluencyScore: null,
+                            pronunciationScore: null,
+                            overallSuggestions: chunk.data.content
+                        });
+                    }
+                    
+                    // 找到第一个符合条件的消息后立即退出循环
+                    break;
+                }
+            }
+            
+            // 显示AI总结模态框
+            setShowAISummary(true);
+            
+        } catch (error) {
+            console.error('获取AI总结失败:', error);
+            message.error('获取AI总结失败，请稍后重试');
+            
+            // 设置默认错误信息
+            setAISummaryData({
+                grammarScore: null,
+                vocabularyScore: null,
+                fluencyScore: null,
+                pronunciationScore: null,
+                overallSuggestions: '获取AI总结失败，请稍后重试'
+            });
+        } finally {
+            setIsGettingAISummary(false);
+        }
+    };
 
     // 获取可用音色列表
     async function getVoices() {
@@ -112,15 +198,27 @@ function SpeakingPractice() {
         handleMessageEvent();
     }
 
+    // 添加聊天记录状态
+    const [chatHistory, setChatHistory] = useState<{
+        sessionId: string;
+        startTime: string;
+        messages: Array<{
+            role: 'user' | 'assistant';
+            content: string;
+        }>;
+    }>({ 
+        sessionId: Date.now().toString(),
+        startTime: new Date().toISOString(),
+        messages: []
+    });
+
     // 处理消息事件
     const handleMessageEvent = () => {
         let lastEvent: any;
 
-        clientRef.current?.on(EventNames.ALL_SERVER, (eventName, event: any) => {
-            if (
-                event.event_type !== ChatEventType.CONVERSATION_MESSAGE_DELTA &&
-                event.event_type !== ChatEventType.CONVERSATION_MESSAGE_COMPLETED
-            ) {
+        clientRef.current?.on(EventNames.ALL, (eventName, event: any) => {
+            // 只处理消息完成事件
+            if (event.event_type !== 'conversation.message.completed') {
                 return;
             }
             
@@ -130,33 +228,56 @@ function SpeakingPractice() {
                 return;
             }
             
+            // 过滤系统内部消息
+            // 1. 检查是否为JSON格式的系统消息
+            try {
+                const parsed = JSON.parse(content);
+                if (parsed.msg_type || parsed.from_module !== undefined) {
+                    return; // 跳过系统内部消息
+                }
+            } catch (e) {
+                // 不是JSON格式，继续处理
+            }
+            
+            // 2. 检查是否包含系统消息关键词
+            if (content.includes('msg_type') || 
+                content.includes('generate_answer_finish') ||
+                content.includes('from_module') ||
+                content.startsWith('{') && content.endsWith('}')) {
+                return; // 跳过可能的系统消息
+            }
+            
             // 根据角色判断消息来源
             const isAI = event.data.role === 'assistant';
+            const isUser = event.data.role === 'user';
+            
+            // 只处理用户消息和AI助手消息
+            if (!isAI && !isUser) {
+                return;
+            }
+            
+            const messageId = event.data.id || Date.now().toString();
+            
+            // 添加到聊天记录（只保留role和content）
+            setChatHistory(prev => ({
+                ...prev,
+                messages: [...prev.messages, {
+                    role: isUser ? 'user' : 'assistant',
+                    content: content
+                }]
+            }));
             
             setMessageList(prev => {
-                if (
-                    lastEvent?.event_type === ChatEventType.CONVERSATION_MESSAGE_DELTA
-                ) {
-                    const lastMessage = prev[prev.length - 1];
-                    return [...prev.slice(0, -1), {
-                        ...lastMessage,
-                        content: lastMessage.content + content
-                    }];
-                }
-                if (event.event_type === ChatEventType.CONVERSATION_MESSAGE_DELTA) {
-                    return [...prev, {
-                        id: Date.now().toString(),
-                        content: content,
-                        time: '刚刚',
-                        isAI: isAI
-                    }];
-                }
-                return prev;
+                return [...prev, {
+                    id: messageId,
+                    content: content,
+                    time: '刚刚',
+                    isAI: isAI
+                }];
             });
-            lastEvent = event;
             
             // 当AI回复结束时，重新播放视频
-            if (event.event_type === ChatEventType.CONVERSATION_MESSAGE_COMPLETED && videoRef.current) {
+            if (isAI && videoRef.current) {
                 videoRef.current.currentTime = 0;
                 videoRef.current.play().catch(e => console.error('视频播放失败', e));
             }
@@ -214,52 +335,35 @@ function SpeakingPractice() {
     // 处理断开连接
     const handleDisconnect = async () => {
         try {
-            clientRef.current?.disconnect();
-            clientRef.current?.clearEventHandlers();
-            clientRef.current = null;
+            await clientRef.current?.disconnect();
             setIsConnected(false);
-
-            // 获取当前用户ID
-            const { data: { user } } = await supabase.auth.getUser();
-            if (!user) {
-                throw new Error('用户未登录');
+            setMessageList([]);
+            message.success('口语练习已结束');
+            
+            // 输出聊天记录到控制台
+            const finalChatHistory = {
+                ...chatHistory,
+                endTime: new Date().toISOString(),
+                totalMessages: chatHistory.messages.length
+            };
+            
+            console.log('=== 聊天记录 ===');
+            console.log(JSON.stringify(finalChatHistory, null, 2));
+            
+            // 如果有聊天记录，获取AI总结
+            if (finalChatHistory.messages.length > 0) {
+                await getAISummary(finalChatHistory);
             }
-
-            // 获取用户最新的口语练习记录
-            const { data: latestRecord, error: fetchError } = await supabase
-                .from('user_learning_records')
-                .select('activity')
-                .eq('user_id', user.id)
-                .eq('module_type', 'speaking')
-                .order('activity', { ascending: false })
-                .limit(1);
-
-            if (fetchError) throw fetchError;
-
-            // 计算新的activity值
-            const newActivity = latestRecord && latestRecord.length > 0 
-                ? (parseInt(latestRecord[0].activity) + 1).toString()
-                : '1';
-
-            // 插入新的学习记录
-            const { error: insertError } = await supabase
-                .from('user_learning_records')
-                .insert([
-                    {
-                        user_id: user.id,
-                        module_type: 'speaking',
-                        activity: newActivity,
-                        finish_date: new Date().toISOString()
-                    }
-                ]);
-
-            if (insertError) throw insertError;
-
-            message.success('口语练习已成功结束！');
-            setShowAISummary(true); // 显示 AI 总结界面
+            
+            // 重置聊天记录
+            setChatHistory({
+                sessionId: Date.now().toString(),
+                startTime: new Date().toISOString(),
+                messages: []
+            });
         } catch (error) {
-            console.error('断开连接或更新记录失败：', error);
-            message.error('断开连接或更新记录失败：' + error);
+            console.error('断开连接失败:', error);
+            message.error('断开连接失败');
         }
     };
 
@@ -282,16 +386,32 @@ function SpeakingPractice() {
             onCancel={() => setShowAISummary(false)}
             onOk={() => setShowAISummary(false)}
             width={600}
+            confirmLoading={isGettingAISummary}
         >
-            <Card title="评分总结">
-                <p>语法得分：{aiSummaryData.grammarScore}</p>
-                <p>词汇得分：{aiSummaryData.vocabularyScore}</p>
-                <p>流利度得分：{aiSummaryData.fluencyScore}</p>
-                <p>发音得分：{aiSummaryData.pronunciationScore}</p>
-            </Card>
-            <Card title="总体建议">
-                <p>{aiSummaryData.overallSuggestions}</p>
-            </Card>
+            {isGettingAISummary ? (
+                <div style={{ textAlign: 'center', padding: '40px 0' }}>
+                    <LoadingOutlined style={{ fontSize: 24, marginBottom: 16 }} spin />
+                    <p>正在生成AI总结，请稍候...</p>
+                </div>
+            ) : (
+                <>
+                    <Card title="评分总结" style={{ marginBottom: 16 }}>
+                        {aiSummaryData.grammarScore !== null ? (
+                            <>
+                                <p>语法得分：{aiSummaryData.grammarScore}</p>
+                                <p>词汇得分：{aiSummaryData.vocabularyScore}</p>
+                                <p>流利度得分：{aiSummaryData.fluencyScore}</p>
+                                <p>发音得分：{aiSummaryData.pronunciationScore}</p>
+                            </>
+                        ) : (
+                            <p>暂无评分数据</p>
+                        )}
+                    </Card>
+                    <Card title="总体建议">
+                        <p>{aiSummaryData.overallSuggestions || '暂无建议'}</p>
+                    </Card>
+                </>
+            )}
         </Modal>
     );
 

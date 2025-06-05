@@ -228,25 +228,46 @@ const HistoryDetailPage: React.FC = () => {
 
                     <h3 className="question-title">{q.question_text}</h3>
 
-                    <div className="options-grid">
-                      {q.options?.map((opt, j) => {
-                        const isCorrect = q.correct_answers?.values?.includes(String.fromCharCode(65 + j)) ?? false;
-                        const isUserAnswer = Array.isArray(q.userAnswer)
-                          ? q.userAnswer.includes(String.fromCharCode(65 + j))
-                          : q.userAnswer === String.fromCharCode(65 + j);
-
-                        return (
-                          <div
-                            key={j}
-                            className={`option ${isCorrect ? 'correct' : ''} ${isUserAnswer ? 'user-choice' : ''}`}
-                          >
-                            <span className="option-letter">{String.fromCharCode(65 + j)}.</span>
-                            <span className="option-text">{opt}</span>
-                            {isCorrect && <CheckCircleFilled className="correct-icon" />}
+                    {/* 填空题显示逻辑 */}
+                    {q.question_type === 'fill_in_blank' ? (
+                      <div className="fill-blank-answers">
+                        <div className="answer-comparison">
+                          <div className="user-answer-section">
+                            <h4 className="answer-label">您的答案：</h4>
+                            <div className={`answer-box ${q.isCorrect ? 'correct-answer' : 'wrong-answer'}`}>
+                              {Array.isArray(q.userAnswer) ? q.userAnswer[0] : q.userAnswer || '未作答'}
+                            </div>
                           </div>
-                        );
-                      })}
-                    </div>
+                          <div className="correct-answer-section">
+                            <h4 className="answer-label">参考答案：</h4>
+                            <div className="answer-box correct-reference">
+                              {q.correct_answers?.values?.join(', ') || '暂无参考答案'}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      /* 原有的选择题显示逻辑 */
+                      <div className="options-grid">
+                        {q.options?.map((opt, j) => {
+                          const isCorrect = q.correct_answers?.values?.includes(String.fromCharCode(65 + j)) ?? false;
+                          const isUserAnswer = Array.isArray(q.userAnswer)
+                            ? q.userAnswer.includes(String.fromCharCode(65 + j))
+                            : q.userAnswer === String.fromCharCode(65 + j);
+
+                          return (
+                            <div
+                              key={j}
+                              className={`option ${isCorrect ? 'correct' : ''} ${isUserAnswer ? 'user-choice' : ''}`}
+                            >
+                              <span className="option-letter">{String.fromCharCode(65 + j)}.</span>
+                              <span className="option-text">{opt}</span>
+                              {isCorrect && <CheckCircleFilled className="correct-icon" />}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                     {q.explanation && (
                       <div className="explanation">
                         <div className="explanation-header">

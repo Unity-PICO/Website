@@ -14,6 +14,7 @@ interface Assignment {
   title: string;
   description: string;
   due_date: string;
+  created_at: string; // 添加任务创建时间字段
   module_type: string;
   content: {
     type: 'vocabulary' | 'reading' | 'writing' | 'speaking';
@@ -77,17 +78,20 @@ const AssignmentList: React.FC = () => {
     const tasks = assignment.content;
     let totalProgress = 0;
     let validTasks = 0;
-
+  
     tasks.forEach(task => {
       const records = learningRecords.filter(record => {
         const recordDate = dayjs(record.finish_date);
         const dueDate = dayjs(assignment.due_date);
-        return recordDate.isBefore(dueDate) || recordDate.isSame(dueDate);
+        const createdDate = dayjs(assignment.created_at);
+        // 只统计任务发布时间到截止时间之间的学习记录
+        return (recordDate.isAfter(createdDate) || recordDate.isSame(createdDate)) && 
+               (recordDate.isBefore(dueDate) || recordDate.isSame(dueDate));
       });
-
+  
       let taskProgress = 0;
       let isValidTask = false;
-
+  
       switch (task.type) {
         case 'vocabulary':
           const wordCount = parseInt(task.content.wordCount?.toString() || '0');
@@ -99,7 +103,7 @@ const AssignmentList: React.FC = () => {
             isValidTask = true;
           }
           break;
-
+  
         case 'reading':
           const readingQuestions = task.content.readingQuestions || [];
           if (readingQuestions.length > 0) {
@@ -113,7 +117,7 @@ const AssignmentList: React.FC = () => {
             isValidTask = true;
           }
           break;
-
+  
         case 'writing':
           const writingQuestions = task.content.writingQuestions || [];
           if (writingQuestions.length > 0) {
@@ -127,7 +131,7 @@ const AssignmentList: React.FC = () => {
             isValidTask = true;
           }
           break;
-
+  
         case 'speaking':
           const practiceCount = task.content.practiceCount || 0;
           if (practiceCount > 0) {
@@ -139,13 +143,13 @@ const AssignmentList: React.FC = () => {
           }
           break;
       }
-
+  
       if (isValidTask) {
         totalProgress += taskProgress;
         validTasks++;
       }
     });
-
+  
     if (validTasks === 0) return 0;
     return Math.min(Math.round(totalProgress / validTasks), 100);
   };
@@ -235,4 +239,4 @@ const AssignmentList: React.FC = () => {
   );
 };
 
-export default AssignmentList; 
+export default AssignmentList;

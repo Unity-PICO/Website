@@ -12,6 +12,7 @@ interface Assignment {
   title: string;
   description: string;
   due_date: string;
+  created_at: string; // 添加任务创建时间字段
   module_type: string;
   content: {
     type: 'vocabulary' | 'reading' | 'writing' | 'speaking';
@@ -102,7 +103,10 @@ const AssignmentDetail: React.FC = () => {
     const records = learningRecords.filter(record => {
       const recordDate = dayjs(record.finish_date);
       const dueDate = dayjs(assignment?.due_date);
-      return recordDate.isBefore(dueDate) || recordDate.isSame(dueDate);
+      const createdDate = dayjs(assignment?.created_at);
+      // 只统计任务发布时间到截止时间之间的学习记录
+      return (recordDate.isAfter(createdDate) || recordDate.isSame(createdDate)) && 
+             (recordDate.isBefore(dueDate) || recordDate.isSame(dueDate));
     });
 
     switch (task.type) {
@@ -177,7 +181,10 @@ const AssignmentDetail: React.FC = () => {
     const records = learningRecords.filter(record => {
       const recordDate = dayjs(record.finish_date);
       const dueDate = dayjs(assignment?.due_date);
-      return recordDate.isBefore(dueDate) || recordDate.isSame(dueDate);
+      const createdDate = dayjs(assignment?.created_at);
+      // 只统计任务发布时间到截止时间之间的学习记录
+      return (recordDate.isAfter(createdDate) || recordDate.isSame(createdDate)) && 
+             (recordDate.isBefore(dueDate) || recordDate.isSame(dueDate));
     });
 
     if (type === 'reading') {
@@ -306,4 +313,4 @@ const AssignmentDetail: React.FC = () => {
   );
 };
 
-export default AssignmentDetail; 
+export default AssignmentDetail;
