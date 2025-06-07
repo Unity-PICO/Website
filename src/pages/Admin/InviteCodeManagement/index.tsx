@@ -30,6 +30,7 @@ import {
   CopyOutlined,
 } from '@ant-design/icons';
 import supabase from '@/supabaseClient';
+import { convertToBeijingTime } from '@/utils/dateUtils';
 import { history } from '@umijs/max';
 import {
   getInviteCodes,
@@ -215,13 +216,13 @@ const InviteCodeManagement: React.FC = () => {
       title: '过期时间',
       dataIndex: 'expires_at',
       key: 'expires_at',
-      render: (date: string) => date ? new Date(date).toLocaleString() : '永不过期',
+      render: (date: string) => date ? convertToBeijingTime(date) : '永不过期',
     },
     {
       title: '创建时间',
       dataIndex: 'created_at',
       key: 'created_at',
-      render: (date: string) => new Date(date).toLocaleString(),
+      render: (date: string) => convertToBeijingTime(date),
     },
     {
       title: '操作',

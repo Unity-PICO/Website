@@ -2,6 +2,7 @@ import React from 'react';
 import { Button, Typography, Space, Modal, List, Card, Select } from 'antd';
 import { SoundOutlined } from '@ant-design/icons';
 import { Word, ErrorWord, WordList } from './types';
+import { convertToBeijingTime } from '../../utils/dateUtils';
 
 const { Title, Text } = Typography;
 
@@ -139,7 +140,7 @@ export const ErrorBookModal: React.FC<ErrorBookModalProps> = ({
                   <Text>释义: {item.definition}</Text>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <Text type="secondary">
-                      最后练习: {new Date(item.last_practiced).toLocaleDateString()}
+                      最后练习: {convertToBeijingTime(item.last_practiced).split(' ')[0]}
                     </Text>
                     <Space>
                       <Button

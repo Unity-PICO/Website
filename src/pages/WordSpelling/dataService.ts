@@ -1,6 +1,7 @@
 import { message } from 'antd';
 import supabase from '../supabaseClient';
 import { Word, WordList, Session, ErrorWord } from './types';
+import { getBeijingToday, getBeijingTimestamp } from '../../utils/dateUtils';
 
 export class DataService {
   // 获取用户可用的单词表列表
@@ -16,7 +17,41 @@ export class DataService {
         .eq('user_id', user.id);
 
       if (userWordlistsError) throw userWordlistsError;
-      if (!userWordlistsData?.length) return [];
+      
+      // 如果用户没有任何单词表记录，添加默认记录
+      if (!userWordlistsData?.length) {
+        console.log('用户没有单词表记录，添加默认记录');
+        const { error: insertError } = await supabase
+          .from('user_wordlists')
+          .insert({
+            user_id: user.id,
+            wordlist_id: 1
+          });
+        
+        if (insertError) {
+          console.error('添加默认单词表记录失败:', insertError);
+        } else {
+          // 重新获取用户的wordlist_id列表
+          const { data: newUserWordlistsData, error: newUserWordlistsError } = await supabase
+            .from('user_wordlists')
+            .select('wordlist_id')
+            .eq('user_id', user.id);
+          
+          if (newUserWordlistsError) throw newUserWordlistsError;
+          if (!newUserWordlistsData?.length) return [];
+          
+          // 获取默认单词表的详细信息
+          const wordlistIds = newUserWordlistsData.map(item => item.wordlist_id);
+          const { data: wordlistsData, error: wordlistsError } = await supabase
+            .from('wordlist')
+            .select('id, name, description')
+            .in('id', wordlistIds);
+          
+          if (wordlistsError) throw wordlistsError;
+          return wordlistsData || [];
+        }
+        return [];
+      }
 
       // 获取所有wordlist_id对应的详细信息
       const wordlistIds = userWordlistsData.map(item => item.wordlist_id);
@@ -48,11 +83,12 @@ export class DataService {
         .eq('user_id', user.id)
         .single();
 
-      // 获取学习进度
+      // 获取当前单词表的学习进度
       const { data: progress, error: progressError } = await supabase
         .from('user_progress_new')
-        .select('last_word_id')
-        .eq('user_id', user.id);
+        .select('last_word_id, wordlist_id')
+        .eq('user_id', user.id)
+        .eq('wordlist_id', selectedWordList);
         
       if (progressError) {
         console.error('获取学习进度错误:', progressError);
@@ -68,6 +104,19 @@ export class DataService {
         .order('id', { ascending: true })
         .gte('id', lastWordId)
         .limit(settings?.target_words || wordCount);
+
+      // 如果没有获取到单词（可能是因为已经学完了），从头开始
+      if (!wordsData || wordsData.length === 0) {
+        const { data: resetWordsData, error: resetWordsError } = await supabase
+          .from('words')
+          .select('id, word, phonetic, definition, examples, list_id')
+          .eq('list_id', selectedWordList)
+          .order('id', { ascending: true })
+          .limit(settings?.target_words || wordCount);
+        
+        if (resetWordsError) throw resetWordsError;
+        return resetWordsData || [];
+      }
 
       if (wordsError) throw wordsError;
 
@@ -93,7 +142,7 @@ export class DataService {
       const updateData = {
         attempts: (existingProgress[0]?.attempts || 0) + 1,
         correct: isCorrect,
-        last_practiced: new Date().toISOString()
+        last_practiced: getBeijingTimestamp()
       };
 
       if (existingProgress.length === 0) {
@@ -113,13 +162,14 @@ export class DataService {
   }
 
   // 更新学习进度记录
-  static async updateLearningProgress(userId: string, lastWordId: number): Promise<void> {
+  static async updateLearningProgress(userId: string, lastWordId: number, wordlistId: number): Promise<void> {
     try {
-      // 先检查记录是否存在
+      // 先检查当前单词表的记录是否存在
       const { data: existingProgress, error: checkError } = await supabase
         .from('user_progress_new')
         .select('user_id')
-        .eq('user_id', userId);
+        .eq('user_id', userId)
+        .eq('wordlist_id', wordlistId);
 
       if (checkError) {
         console.error('检查进度记录错误:', checkError);
@@ -132,8 +182,10 @@ export class DataService {
           .from('user_progress_new')
           .update({
             last_word_id: lastWordId,
+            updated_at: getBeijingTimestamp()
           })
-          .eq('user_id', userId);
+          .eq('user_id', userId)
+          .eq('wordlist_id', wordlistId);
           
         if (updateError) {
           console.error('更新进度错误:', updateError);
@@ -146,7 +198,8 @@ export class DataService {
           .insert({
             user_id: userId,
             last_word_id: lastWordId,
-            updated_at: new Date().toISOString()
+            wordlist_id: wordlistId,
+            updated_at: getBeijingTimestamp()
           });
           
         if (insertError) {
@@ -163,7 +216,7 @@ export class DataService {
   // 更新每日学习记录
   static async updateDailyStudy(userId: string, wordCount: number): Promise<void> {
     try {
-      const today = new Date().toISOString().split('T')[0];
+      const today = getBeijingToday();
 
       // 先检查今天是否已有记录
       const { data: existingRecord, error: checkError } = await supabase
@@ -250,7 +303,7 @@ export class DataService {
   // 更新用户学习记录
   static async updateUserLearningRecords(userId: string, wordCount: number): Promise<void> {
     try {
-      const today = new Date().toISOString().split('T')[0];
+      const today = getBeijingToday();
       
       // 先检查今天是否已有记录
       const { data: existingRecord, error: checkError } = await supabase

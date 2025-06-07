@@ -3,6 +3,7 @@ import {Card, Button, Radio, Checkbox, Tabs, Spin, message, Segmented, Input} fr
 import type { TabsProps } from 'antd';
 import { useParams } from'react-router-dom';
 import supabase from '@/supabaseClient';
+import { getBeijingToday, getBeijingTimestamp } from '../../utils/dateUtils';
 
 interface ReadingArticle {
   id: string;
@@ -170,7 +171,7 @@ const TestPage: React.FC = () => {
             response_data: userAnswer || null,
             is_correct: JSON.stringify(userResponse) === JSON.stringify(correctResponse),
             time_spent: 90, // 示例值，需替换实际计时逻辑
-            created_at: new Date().toISOString(),
+            created_at: getBeijingTimestamp(),
             article_groups: groupId // 假设所有提交都属于当前 groupId
           };
         });
@@ -192,7 +193,7 @@ const TestPage: React.FC = () => {
     if (error) throw error;
 
     // 更新用户学习记录 (基于 groupId，而不是单个 articleId)
-    const today = new Date().toISOString().split('T')[0];
+    const today = getBeijingToday();
 
     // 先检查今天是否已有记录
     const { data: existingRecord, error: checkError } = await supabase

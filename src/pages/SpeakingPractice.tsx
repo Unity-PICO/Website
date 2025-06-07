@@ -3,6 +3,7 @@ import { Row, Col, Button, Space, List, message, Card, Modal } from 'antd';
 import { useTokenWithPat } from '@/hook';
 import { useModel } from 'umi';
 import supabase from '@/supabaseClient';
+import { getBeijingToday, getBeijingTimestamp } from '../utils/dateUtils';
 import {
     AudioMutedOutlined,
     AudioOutlined,
@@ -209,7 +210,7 @@ function SpeakingPractice() {
         }>;
     }>({ 
         sessionId: Date.now().toString(),
-        startTime: new Date().toISOString(),
+            startTime: getBeijingTimestamp(),
         messages: []
     });
 
@@ -342,7 +343,7 @@ function SpeakingPractice() {
                 return;
             }
 
-            const today = new Date().toISOString().split('T')[0];
+            const today = getBeijingToday();
             
             // 先检查今天是否已有记录
             const { data: existingRecord, error: checkError } = await supabase
@@ -399,7 +400,7 @@ function SpeakingPractice() {
             // 输出聊天记录到控制台
             const finalChatHistory = {
                 ...chatHistory,
-                endTime: new Date().toISOString(),
+                endTime: getBeijingTimestamp(),
                 totalMessages: chatHistory.messages.length
             };
             
@@ -425,7 +426,7 @@ function SpeakingPractice() {
             // 重置聊天记录
             setChatHistory({
                 sessionId: Date.now().toString(),
-                startTime: new Date().toISOString(),
+            startTime: getBeijingTimestamp(),
                 messages: []
             });
         } catch (error) {

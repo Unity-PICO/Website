@@ -118,6 +118,13 @@ const AssignmentCreation: React.FC = () => {
 
   const handleSubmit = async (values: AssignmentFormData) => {
     try {
+      // 获取当前用户ID
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        message.error('请先登录');
+        return;
+      }
+
       // 创建任务
       const { data: assignment, error: assignmentError } = await supabase
         .from('assignments')
@@ -127,6 +134,7 @@ const AssignmentCreation: React.FC = () => {
           due_date: values.dueDate,
           module_type: 'mixed',
           content: values.tasks,
+          teacher_id: user.id, // 添加创建者ID
         })
         .select()
         .single();

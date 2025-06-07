@@ -1,9 +1,10 @@
-import { useRequest } from 'umi';
+import { useRequest } from 'ahooks';
 import { Progress, Button, message, Spin, Card, Row, Col, Statistic } from 'antd';
 import { RiseOutlined, ClockCircleOutlined } from '@ant-design/icons';
 import CountUp from 'react-countup';
-import supabase from '@/supabaseClient';
+import supabase from '../pages/supabaseClient';
 import { sleep } from "@antfu/utils";
+import { getBeijingToday } from '../utils/dateUtils';
 
 const GradientProgress = ({
   percent,
@@ -93,7 +94,7 @@ export default () => {
       if (!user.data.user) {
         throw new Error('用户未登录');
       }
-      const today = new Date().toISOString().split('T')[0];
+      const today = getBeijingToday();
       const { data, error } = await supabase
         .from('user_learning_records')
         .select('module_type, activity')

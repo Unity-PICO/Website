@@ -226,27 +226,39 @@ const Welcome: React.FC = () => {
           >
             <InfoCard
               index={1}
-              href="/word-spelling"
-              title="单词拼写练习"
+              href="/spelling/word-spelling"
+              title="单词听写训练"
               desc="AI语音加持的单词拼写系统，精准发音示范，即时纠错反馈，让你在听读间高效掌握单词拼写"
             />
             <InfoCard
               index={2}
-              href="/reading_selection"
-              title="阅读练习"
+              href="/reading/reading_selection"
+              title="阅读理解练习"
               desc="定制专属阅读计划，精准剖析文本，快速提升阅读能力与技巧"
             />
             <InfoCard
               index={3}
-              href="/writing"
+              href="/writing/writing"
               title="写作训练"
               desc="融合AI智能批改的写作练习系统，语法纠错/思维拓展，助你短时间提升雅思写作水平"
             />
             <InfoCard
               index={4}
-              href="/speaking"
-              title="口语训练"
+              href="/speaking/speaking"
+              title="口语模拟考试"
               desc="毫秒级延迟，AI大模型助你超沉浸式还原雅思口语场景"
+            />
+            <InfoCard
+              index={5}
+              href="/student/assignments"
+              title="我的任务"
+              desc="查看教师布置的学习任务，跟踪完成进度，获取个性化学习指导"
+            />
+            <InfoCard
+              index={6}
+              href="/spelling/synonym-discrimination"
+              title="近义词辨析"
+              desc="通过对比练习掌握近义词差异，提升词汇运用的精准度和表达能力"
             />
           </div>
 

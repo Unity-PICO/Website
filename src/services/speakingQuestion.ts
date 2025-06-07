@@ -1,4 +1,5 @@
 import supabase from '@/supabaseClient';
+import { getBeijingTimestamp } from '../utils/dateUtils';
 
 export interface SpeakingQuestion {
   id: number;
@@ -87,7 +88,7 @@ export const uploadSpeakingRecording = async (
       fluency: Math.floor(Math.random() * 20) + 80,
       completeness: Math.floor(Math.random() * 20) + 80,
       expansion: Math.floor(Math.random() * 20) + 80,
-      created_at: new Date().toISOString()
+      created_at: getBeijingTimestamp()
     };
 
     return evaluation;
@@ -112,7 +113,7 @@ export const getSpeakingEvaluation = async (
       fluency: Math.floor(Math.random() * 20) + 80,
       completeness: Math.floor(Math.random() * 20) + 80,
       expansion: Math.floor(Math.random() * 20) + 80,
-      created_at: new Date().toISOString()
+      created_at: getBeijingTimestamp()
     };
 
     // 在实际应用中，这里应该从数据库获取真实的评测报告
@@ -130,4 +131,4 @@ export const getSpeakingEvaluation = async (
     console.error('获取评测报告失败:', error);
     throw error;
   }
-}; 
+};

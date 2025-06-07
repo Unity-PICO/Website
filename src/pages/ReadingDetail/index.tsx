@@ -3,6 +3,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { Card, Spin, message, Segmented, Tabs, Tag, theme } from 'antd';
 import type { TabsProps } from 'antd';
 import supabase from '@/supabaseClient';
+import { convertToBeijingTime } from '../../utils/dateUtils';
 import { PageContainer } from '@ant-design/pro-layout';
 import {
   BulbOutlined,
@@ -160,7 +161,7 @@ const HistoryDetailPage: React.FC = () => {
               <span className="description">{groupInfo?.description}</span>
               <div className="timestamp">
                 <ClockCircleOutlined />
-                <span>{new Date(timestamp!).toLocaleString()}</span>
+                <span>{convertToBeijingTime(timestamp!)}</span>
               </div>
             </div>
           </Card>

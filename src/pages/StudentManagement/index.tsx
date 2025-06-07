@@ -3,6 +3,7 @@ import { PageContainer } from '@ant-design/pro-components';
 import { Card, Table, Button, Modal, message, Space, Tag, Input } from 'antd';
 import { PlusOutlined, DeleteOutlined, UserOutlined, EditOutlined } from '@ant-design/icons';
 import supabase from '@/supabaseClient';
+import { convertToBeijingTime } from '../../utils/dateUtils';
 import type { ColumnsType } from 'antd/es/table';
 import { useNavigate } from '@umijs/max';
 
@@ -207,7 +208,7 @@ const StudentManagement: React.FC = () => {
       title: '添加时间',
       dataIndex: 'assigned_at',
       key: 'assigned_at',
-      render: (text) => new Date(text).toLocaleString(),
+      render: (text) => convertToBeijingTime(text),
     },
     {
       title: '备注',

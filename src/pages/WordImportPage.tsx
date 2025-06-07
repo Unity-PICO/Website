@@ -2,7 +2,8 @@ import { Card, Descriptions, message, Spin, Typography, Upload, Input, List, Spa
 import { InboxOutlined } from '@ant-design/icons';
 import Papa from 'papaparse'; 
 import React, { useState, useEffect } from 'react'; 
-import supabase from '../supabaseClient'; 
+import supabase from '../supabaseClient';
+import { getBeijingTimestamp } from '../utils/dateUtils'; 
 import Fuse from 'fuse.js'; // 引入 fuse.js
 import { CozeAPI, ChatEventType, RoleType } from '@coze/api';
 import { history } from '@umijs/max';
@@ -194,7 +195,7 @@ const WordImportPage: React.FC = () => {
           .insert([{
             id: ListId,
             name: file.name,
-            created_at: new Date().toISOString()
+            created_at: getBeijingTimestamp()
           }]);
         if (wordListInsertError) throw wordListInsertError;
         else console.log('wordlist 表插入成功');

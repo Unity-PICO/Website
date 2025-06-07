@@ -1,7 +1,8 @@
 import { PageContainer, ProCard } from '@ant-design/pro-components';
 import { useParams, useModel, history } from 'umi';
 import { useState, useEffect, useCallback } from 'react';
-import supabase from '@/supabaseClient';
+import supabase from '../../supabaseClient';
+import { getBeijingToday, getBeijingTimestamp } from '../../../utils/dateUtils';
 import { Button, Spin, Form, Typography, Input, message, Progress, Steps, Modal } from 'antd';
 import { debounce } from 'lodash-es';
 import sanitizeHtml from 'sanitize-html';
@@ -117,7 +118,7 @@ export default () => {
                .upsert({
                     content,
                     question_id: questionId,
-                    updated_at: new Date().toISOString(),
+                    updated_at: getBeijingTimestamp(),
                     user_id: user?.id
                 });
         } finally {
@@ -150,7 +151,7 @@ export default () => {
             message.loading('正在提交AI批改，请稍候...');
 
             // 更新用户学习记录
-            const today = new Date().toISOString().split('T')[0];
+            const today = getBeijingToday();
             
             // 先检查今天是否已有记录
             const { data: existingRecord, error: checkError } = await supabase
@@ -224,7 +225,7 @@ export default () => {
                 const result = await response.json();
                 
                 // 保存到essays表
-                const timestamp = new Date().toISOString();
+                const timestamp = getBeijingTimestamp();
                 // 获取用户输入的第一句话作为标题
                 const firstSentence = content.split(/[.!?。！？]/)[0].trim();
                 const title = firstSentence.length > 50 ? firstSentence.substring(0, 50) + '...' : firstSentence;

@@ -7,7 +7,7 @@ import dayjs from 'dayjs';
 import { EyeOutlined } from '@ant-design/icons';
 import { history } from 'umi';
 
-const { Title } = Typography;
+const { Title,Text } = Typography;
 
 interface Assignment {
   id: number;
@@ -25,6 +25,7 @@ interface Assignment {
       practiceCount?: number;
     };
   }[];
+  teacher_comment?: string;
 }
 
 interface LearningRecord {
@@ -37,6 +38,7 @@ interface LearningRecord {
 const AssignmentList: React.FC = () => {
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [learningRecords, setLearningRecords] = useState<LearningRecord[]>([]);
+  const [comments, setComments] = useState<{[key: number]: string}>({});
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -62,8 +64,21 @@ const AssignmentList: React.FC = () => {
 
         if (recordsError) throw recordsError;
 
+        // 获取教师批注
+        const { data: commentsData } = await supabase
+          .from('assignment_comments')
+          .select('assignment_id, comment')
+          .eq('student_id', user.id);
+
+        // 构建批注映射
+        const commentsMap: {[key: number]: string} = {};
+        commentsData?.forEach(comment => {
+          commentsMap[comment.assignment_id] = comment.comment;
+        });
+
         setAssignments(assignmentsData || []);
         setLearningRecords(recordsData || []);
+        setComments(commentsMap);
       } catch (error) {
         console.error('Error fetching data:', error);
       } finally {
@@ -202,6 +217,25 @@ const AssignmentList: React.FC = () => {
       render: (_, record) => {
         const { status, text } = getStatus(record);
         return <Tag color={status}>{text}</Tag>;
+      },
+    },
+    {
+      title: '教师批注',
+      key: 'comment',
+      width: 200,
+      render: (_, record) => {
+        const comment = comments[record.id];
+        if (!comment) {
+          return <Text type="secondary">暂无批注</Text>;
+        }
+        return (
+          <div style={{ maxWidth: '180px' }}>
+            <Text ellipsis={{ tooltip: comment }} style={{ fontSize: '12px' }}>
+              {comment}
+            </Text>
+            <Tag color="green" size="small" style={{ marginLeft: 4 }}>有批注</Tag>
+          </div>
+        );
       },
     },
     {

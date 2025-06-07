@@ -23,6 +23,7 @@ interface Assignment {
       practiceCount?: number;
     };
   }[];
+  teacher_comment?: string;
 }
 
 interface LearningRecord {
@@ -45,6 +46,7 @@ const AssignmentDetail: React.FC = () => {
   const [learningRecords, setLearningRecords] = useState<LearningRecord[]>([]);
   const [readingQuestions, setReadingQuestions] = useState<Question[]>([]);
   const [writingQuestions, setWritingQuestions] = useState<Question[]>([]);
+  const [teacherComment, setTeacherComment] = useState<string>('');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -85,10 +87,19 @@ const AssignmentDetail: React.FC = () => {
 
         if (writingError) throw writingError;
 
+        // 获取教师批注
+        const { data: commentData } = await supabase
+          .from('assignment_comments')
+          .select('comment')
+          .eq('assignment_id', id)
+          .eq('student_id', user.id)
+          .single();
+
         setAssignment(assignmentData);
         setLearningRecords(recordsData || []);
         setReadingQuestions(readingData?.map(q => ({ id: q.id, group_name: q.group_name })) || []);
         setWritingQuestions(writingData?.map(q => ({ id: q.id, content: q.content })) || []);
+        setTeacherComment(commentData?.comment || '');
       } catch (error) {
         console.error('Error fetching data:', error);
       } finally {
@@ -307,6 +318,23 @@ const AssignmentDetail: React.FC = () => {
               );
             }}
           />
+          
+          {/* 教师批注 */}
+          {teacherComment && (
+            <Card title="教师批注" style={{ marginTop: 16 }}>
+              <div style={{ 
+                padding: '12px', 
+                backgroundColor: '#f6ffed', 
+                border: '1px solid #b7eb8f',
+                borderRadius: '6px',
+                borderLeft: '4px solid #52c41a'
+              }}>
+                <Text style={{ fontSize: '14px', lineHeight: '1.6' }}>
+                  {teacherComment}
+                </Text>
+              </div>
+            </Card>
+          )}
         </Space>
       </Card>
     </PageContainer>

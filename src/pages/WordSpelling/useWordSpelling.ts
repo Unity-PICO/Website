@@ -4,6 +4,7 @@ import { useNavigate } from 'umi';
 import supabase from '../supabaseClient';
 import { Word, WordList, Session, ErrorWord } from './types';
 import { DataService } from './dataService';
+import { getBeijingTimestamp } from '../../utils/dateUtils';
 import { speechService } from './speechService';
 
 export const useWordSpelling = () => {
@@ -145,9 +146,9 @@ export const useWordSpelling = () => {
       const { data: { user }, error } = await supabase.auth.getUser();
       if (error) throw error;
 
-      if (user) {
+      if (user && selectedWordList) {
         await DataService.updateUserProgress(user.id, currentWord.id, isCorrect);
-        await DataService.updateLearningProgress(user.id, words[words.length - 1].id);
+        await DataService.updateLearningProgress(user.id, words[words.length - 1].id, selectedWordList);
       }
     } catch (error) {
       console.error('User error:', error);
@@ -193,7 +194,7 @@ export const useWordSpelling = () => {
         words: words.map(w => w.word),
         results: sessionResultsRef.current,
         start_time: startTime.toISOString(),
-        end_time: new Date().toISOString()
+        end_time: getBeijingTimestamp()
       };
 
       await DataService.saveSession(sessionData);

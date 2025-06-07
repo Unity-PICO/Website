@@ -96,7 +96,7 @@ const WordSpelling: React.FC = () => {
               <WordListSelector 
                 wordLists={wordLists}
                 selectedWordList={selectedWordList}
-                onSelectWordList={setSelectedWordList}
+                onChange={setSelectedWordList}
               />
             )}
           </div>
