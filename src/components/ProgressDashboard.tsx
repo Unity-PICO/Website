@@ -58,7 +58,7 @@ const GradientProgress = ({
           formatter={(value) => <CountUp end={value} duration={1} />}
         />
         <div style={{ marginTop: 8, color: '#666' }}>
-          <RiseOutlined /> 剩余 {target - current}{unit}
+          <RiseOutlined /> 剩余 {Math.max(0, target - current)}{unit}
         </div>
       </Col>
     </Row>
