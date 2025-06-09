@@ -1,7 +1,7 @@
 const { createClient } = require('@supabase/supabase-js');
 
 // 请替换为你自己的 Supabase URL 和匿名密钥
-const supabaseUrl = 'http://117.173.67.75:8000';
+const supabaseUrl = 'https://117.173.67.75:8000';
 const supabaseAnonKey =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzQ4NjIwODAwLCJleHAiOjE5MDYzODcyMDB9.lQkfm2ZYNsDUul8fL4bEzoOaOEk5VTsOeLus_RiyUBw';
 
