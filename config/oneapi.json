@@ -6,10 +6,14 @@
   },
   "servers": [
     {
+<<<<<<< HEAD
       "url": "http://localhost:8000/"
+=======
+      "url": "https://wulingshu.cn:1662"
+>>>>>>> c61be9b70f26346a27366c8b2552e49ed144ef69
     },
     {
-      "url": "https://localhost:8000/"
+      "url": "https://wulingshu.cn:1662"
     }
   ],
   "paths": {

@@ -42,3 +42,4 @@ screenshot
 build
 .env.local
 .env
+/ssl
