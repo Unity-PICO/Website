@@ -8,6 +8,7 @@ import { debounce } from 'lodash-es';
 import sanitizeHtml from 'sanitize-html';
 import { HighlightOutlined, SaveOutlined, RocketOutlined, CheckCircleOutlined, LoadingOutlined } from '@ant-design/icons';
 import { motion, AnimatePresence } from 'framer-motion';
+import { getCozeToken } from '../../../config/tokens';
 
 const { Title, Text } = Typography;
 const { TextArea } = Input;
@@ -209,10 +210,10 @@ export default () => {
 
             // 调用Coze API工作流
             try {
-                const response = await fetch('/api/v1/workflow/run', {
+                const response = await fetch('https://api.coze.cn/v1/workflow/run', {
                     method: 'POST',
                     headers: {
-                        'Authorization': 'Bearer pat_72SifA1D2Yt4vdveEhTdRaVuYsMp16FlMLSFyk6YePJnWJnGcpsYiIdBJZnjgEsS', 
+                        'Authorization': `Bearer ${getCozeToken('WRITING')}`, 
                         'Content-Type': 'application/json'
                     },
                     body: JSON.stringify(workflowParams)
@@ -279,7 +280,6 @@ export default () => {
                 </div>
             }
             onBack={() => history.back()}
-            loading={autoSaving}
             header={{
                 style: {
                     background: 'linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%)',
@@ -288,18 +288,6 @@ export default () => {
                 }
             }}
         >
-            {autoSaving && (
-                <div className="fixed top-4 right-4 z-50 flex items-center gap-2 bg-white px-4 py-2 rounded-lg shadow-lg">
-                    <Progress
-                        type="circle"
-                        percent={50}
-                        width={20}
-                        showInfo={false}
-                        strokeColor="#1890ff"
-                    />
-                    <span className="text-sm text-gray-600">正在自动保存...</span>
-                </div>
-            )}
 
             <AnimatePresence>
                 <motion.div
@@ -344,12 +332,6 @@ export default () => {
                     transition={{ delay: 0.2 }}
                 >
                     <Form form={form} className="mt-8">
-                        <div className="flex justify-between items-center mb-4">
-                            <div className="flex items-center gap-2 text-sm text-gray-500">
-                                <SaveOutlined />
-                                <span>实时自动保存</span>
-                            </div>
-                        </div>
 
                         <Form.Item
                             name="content"

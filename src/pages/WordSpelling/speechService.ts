@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { message } from 'antd';
+import { getCozeToken } from '../../config/tokens';
 
 class SpeechService {
   private audioRef: HTMLAudioElement | null = null;
@@ -14,7 +15,7 @@ class SpeechService {
         },
         {
           headers: {
-            "Authorization": "Bearer pat_2zpERMryul7HEZoZ7JeJ5MFNFKxo7WHI1P3nJ8XqapuKH7uVRppL7rCtEfg3StHa",
+            "Authorization": `Bearer ${getCozeToken('WORD_PROCESSING')}`,
             "Content-Type": "application/json"
           },
           responseType: 'arraybuffer'

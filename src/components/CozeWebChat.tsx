@@ -24,7 +24,7 @@ export default function CozeWebChat() {
              * @param config.appInfo.workflowId - 工作流或 chatflow ID。
              */
             config: {
-              bot_id: '7507227420169748532',
+              bot_id: require('../config/tokens').BOT_IDS.WEB_CHAT,
             },
             /**
              * auth 属性用于配置认证方式。
@@ -34,7 +34,7 @@ export default function CozeWebChat() {
              */
             auth: {
               type: 'token',
-              token: 'pat_bBOerm9mcyCgAuH7qY7JsyccpgjXxoPFXs011bCiar56F3ON0r1zZGQB4zJJ75d9', // TODO: 替换为你的 token
+              token: require('../config/tokens').getCozeToken('PRIMARY'),
               onRefreshToken: async () => '',
             },
             /**

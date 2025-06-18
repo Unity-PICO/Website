@@ -10,11 +10,9 @@ import { history } from '@umijs/max';
 const { Title, Paragraph, Text } = Typography;
 const { Search } = Input;
 const { Dragger } = Upload;
-const apiClient = new CozeAPI({
-  token: 'pat_2zpERMryul7HEZoZ7JeJ5MFNFKxo7WHI1P3nJ8XqapuKH7uVRppL7rCtEfg3StHa',
-  baseURL: 'https://api.coze.cn',
-  allowPersonalAccessTokenInBrowser: true
-});
+import { createCozeClient } from '../config/tokens';
+
+const apiClient = createCozeClient('WORD_PROCESSING');
 
 type wordItem = {
   word: string;  // 单词

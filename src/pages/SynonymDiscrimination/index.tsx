@@ -9,11 +9,9 @@ import './style.less';
 
 const { Title, Text } = Typography;
 
-const apiClient = new CozeAPI({
-  token: 'pat_2zpERMryul7HEZoZ7JeJ5MFNFKxo7WHI1P3nJ8XqapuKH7uVRppL7rCtEfg3StHa',
-  baseURL: 'https://api.coze.cn',
-  allowPersonalAccessTokenInBrowser: true
-});
+import { createCozeClient, getCozeToken } from '../../config/tokens';
+
+const apiClient = createCozeClient('WORD_PROCESSING');
 
 // TODO: 修改问题单词类型
 /**
@@ -366,7 +364,7 @@ const SynonymDiscriminationPage: React.FC = () => {
         },
         {
           headers: {
-            "Authorization": "Bearer pat_2zpERMryul7HEZoZ7JeJ5MFNFKxo7WHI1P3nJ8XqapuKH7uVRppL7rCtEfg3StHa",
+            "Authorization": `Bearer ${getCozeToken('WORD_PROCESSING')}`,
             "Content-Type": "application/json"
           },
           responseType: 'arraybuffer' // 接收二进制数据

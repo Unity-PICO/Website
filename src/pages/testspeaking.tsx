@@ -30,11 +30,8 @@ function App() {
 
   const { getToken } = useTokenWithPat();
   async function getVoices() {
-    const api = new CozeAPI({
-      token: getToken,
-      baseURL: COZE_CN_BASE_URL,
-      allowPersonalAccessTokenInBrowser: true,
-    });
+    const { createCozeClient } = require('@/config/tokens');
+    const api = createCozeClient('REALTIME_VOICE');
 
     const voices = await api.audio.voices.list();
     return voices.voice_list;
@@ -51,13 +48,11 @@ function App() {
     // 获取可用音色列表(可选)
     const voices = await getVoices();
 
+    const { createRealtimeClient } = require('@/config/tokens');
+    const clientConfig = createRealtimeClient(botId, 'REALTIME_VOICE');
     const client = new RealtimeClient({
-      accessToken: getToken,
-      botId,
-      connectorId: '1024',
+      ...clientConfig,
       voiceId: voices.length > 0 ? voices[0].voice_id : undefined,
-      allowPersonalAccessTokenInBrowser: true, // 可选：允许在浏览器中使用个人访问令牌
-      debug: true,
       videoConfig: undefined, // 视频配置已注释
     });
 

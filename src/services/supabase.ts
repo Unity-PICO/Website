@@ -1,6 +1,5 @@
-import { createClient } from '@supabase/supabase-js';
+// 统一的 Supabase 客户端 - services 目录
+// 重定向到主配置文件
+import supabase from '../config/supabase';
 
-const supabaseUrl = process.env.SUPABASE_URL || '';
-const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || '';
-
-export const supabase = createClient(supabaseUrl, supabaseAnonKey); 
+export default supabase;

@@ -1,9 +1,19 @@
-import React, { useState, useEffect } from'react';
-import {Card, Button, Radio, Checkbox, Tabs, Spin, message, Segmented, Input} from 'antd';
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  Card, Button, Radio, Checkbox, Tabs, Spin, message, Segmented, Input,
+  Drawer, Typography, Space, Tag, Progress, Tooltip, Modal
+} from 'antd';
+import {
+  ClockCircleOutlined, EditOutlined, HighlightOutlined,
+  FullscreenOutlined, FullscreenExitOutlined, BookOutlined
+} from '@ant-design/icons';
 import type { TabsProps } from 'antd';
-import { useParams } from'react-router-dom';
+import { useParams } from 'react-router-dom';
 import supabase from '@/supabaseClient';
 import { getBeijingToday, getBeijingTimestamp } from '../../utils/dateUtils';
+
+const { Title, Text, Paragraph } = Typography;
+const { TextArea } = Input;
 
 interface ReadingArticle {
   id: string;
@@ -32,7 +42,39 @@ const TestPage: React.FC = () => {
   const [userAnswers, setUserAnswers] = useState<{ [articleId: string]: { [questionId: string]: string | string[] } }>({});
   const [activeArticleId, setActiveArticleId] = useState<string>();
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+  
+  // 新增状态
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [startTime, setStartTime] = useState<Date | null>(null);
+  const [elapsedTime, setElapsedTime] = useState(0);
+  const [notes, setNotes] = useState('');
+  const [showNotes, setShowNotes] = useState(false);
+  const [highlights, setHighlights] = useState<{[articleId: string]: {text: string, id: string}[]}>({});
+  const [isHighlighting, setIsHighlighting] = useState(false);
+  
+  const containerRef = useRef<HTMLDivElement>(null);
+  const articleRef = useRef<HTMLDivElement>(null);
 
+
+  // 计时器
+  useEffect(() => {
+    if (startTime) {
+      const timer = setInterval(() => {
+        setElapsedTime(Math.floor((Date.now() - startTime.getTime()) / 1000));
+      }, 1000);
+      return () => clearInterval(timer);
+    }
+  }, [startTime]);
+
+  // 全屏功能
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(!!document.fullscreenElement);
+    };
+    
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+  }, []);
 
   // 获取组内文章和题目
   useEffect(() => {
@@ -72,6 +114,9 @@ const TestPage: React.FC = () => {
           }, {} as { [key: string]: ReadingQuestion[] });
           setQuestionsMap(map);
         }
+        
+        // 开始计时
+        setStartTime(new Date());
       } catch (error) {
         message.error('数据加载失败');
       } finally {
@@ -81,6 +126,93 @@ const TestPage: React.FC = () => {
 
     fetchData();
   }, [groupId]);
+
+  // 时间格式化
+  const formatTime = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  };
+
+  // 全屏切换
+  const toggleFullscreen = async () => {
+    if (!document.fullscreenElement) {
+      await containerRef.current?.requestFullscreen();
+    } else {
+      await document.exitFullscreen();
+    }
+  };
+
+  // 划线标记功能
+  const handleTextSelection = () => {
+    if (!isHighlighting || !activeArticleId) return;
+    
+    const selection = window.getSelection();
+    if (selection && selection.toString().trim() && selection.rangeCount > 0) {
+      const selectedText = selection.toString().trim();
+      const range = selection.getRangeAt(0);
+      const highlightId = Date.now().toString();
+      
+      // 创建高亮元素
+      const highlightSpan = document.createElement('span');
+      highlightSpan.style.backgroundColor = '#fff3cd';
+      highlightSpan.style.borderRadius = '2px';
+      highlightSpan.style.padding = '1px 2px';
+      highlightSpan.setAttribute('data-highlight-id', highlightId);
+      highlightSpan.className = 'text-highlight';
+      
+      try {
+        // 包围选中的文本
+        range.surroundContents(highlightSpan);
+        
+        setHighlights(prev => ({
+          ...prev,
+          [activeArticleId]: [
+            ...(prev[activeArticleId] || []),
+            { text: selectedText, id: highlightId }
+          ]
+        }));
+        
+        selection.removeAllRanges();
+        message.success('已添加标记');
+      } catch (error) {
+        // 如果无法直接包围（比如跨越多个元素），则回退到原来的方式
+        setHighlights(prev => ({
+          ...prev,
+          [activeArticleId]: [
+            ...(prev[activeArticleId] || []),
+            { text: selectedText, id: highlightId }
+          ]
+        }));
+        
+        selection.removeAllRanges();
+        message.success('已添加标记（显示在底部）');
+      }
+    }
+  };
+  
+  // 清除所有高亮
+  const clearHighlights = () => {
+    if (!activeArticleId) return;
+    
+    // 移除DOM中的高亮元素
+    const highlightElements = articleRef.current?.querySelectorAll('.text-highlight');
+    highlightElements?.forEach(element => {
+      const parent = element.parentNode;
+      if (parent) {
+        parent.replaceChild(document.createTextNode(element.textContent || ''), element);
+        parent.normalize(); // 合并相邻的文本节点
+      }
+    });
+    
+    // 清除状态
+    setHighlights(prev => ({
+      ...prev,
+      [activeArticleId]: []
+    }));
+    
+    message.success('已清除所有标记');
+  };
 
   // 处理答案选择
   const handleAnswer = (questionId: string, value: string | string[]) => {
@@ -108,6 +240,16 @@ const TestPage: React.FC = () => {
 
   // 文章切换处理
   const handleArticleChange = (articleId: string) => {
+    // 清除当前文章的DOM高亮
+    const highlightElements = articleRef.current?.querySelectorAll('.text-highlight');
+    highlightElements?.forEach(element => {
+      const parent = element.parentNode;
+      if (parent) {
+        parent.replaceChild(document.createTextNode(element.textContent || ''), element);
+        parent.normalize();
+      }
+    });
+    
     setActiveArticleId(articleId);
     setCurrentQuestionIndex(0); // 切换文章时重置到第一题
   };
@@ -239,12 +381,53 @@ const TestPage: React.FC = () => {
 
     message.success(`成功提交 ${allSubmissions.length} 题答案`);
     setUserAnswers({}); // 清空所有答案
+    setStartTime(null); // 停止计时器
 
   } catch (error) {
     console.error('提交错误:', error);
     message.error('提交失败，请检查控制台');
   }
 };
+
+  // 渲染填空题（内联模式）
+  const renderFillBlankInline = (question: ReadingQuestion) => {
+    const questionParts = question.question_text.split('_______');
+    const userAnswer = (userAnswers[activeArticleId!]?.[question.id] as string) || '';
+    
+    if (questionParts.length === 2) {
+      return (
+        <div className="fill-blank-inline">
+          <span>{questionParts[0]}</span>
+          <Input
+            value={userAnswer}
+            onChange={(e) => handleAnswer(question.id, e.target.value)}
+            placeholder="请输入答案"
+            style={{ 
+              width: 'auto', 
+              minWidth: '120px', 
+              maxWidth: '200px', 
+              display: 'inline-block',
+              margin: '0 4px'
+            }}
+            size="small"
+          />
+          <span>{questionParts[1]}</span>
+        </div>
+      );
+    } else {
+      return (
+        <div>
+          <div style={{ marginBottom: 8 }}>{question.question_text}</div>
+          <Input
+            value={userAnswer}
+            onChange={(e) => handleAnswer(question.id, e.target.value)}
+            placeholder="请输入答案"
+            style={{ width: '100%' }}
+          />
+        </div>
+      );
+    }
+  };
 
   // 获取当前激活的文章
   const activeArticle = articles.find(article => article.id === activeArticleId);
@@ -253,258 +436,341 @@ const TestPage: React.FC = () => {
 
   return (
     <Spin spinning={loading}>
-      <div style={{
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100vh',
-        position: 'relative'
-      }}>
-        {/* 顶部文章切换导航 */}
-        <div className="p-4 bg-white border-b">
-        <div
-          style={{
-            overflowX: 'auto',
-            whiteSpace: 'nowrap',
-            WebkitOverflowScrolling: 'touch',
-          }}
-        >
-          <Segmented
-            options={articles.map(article => ({
-              label: (
-                <span style={{ display: 'inline-block', minWidth: 100 }}>
-                  {article.title}
-                </span>
-              ),
-              value: article.id
-            }))}
-            value={activeArticleId}
-            onChange={value => handleArticleChange(value as string)}
-            size="large"
-            style={{ minWidth: 'max-content' }}
-          />
+      <div 
+        ref={containerRef}
+        style={{
+          height: '100vh',
+          display: 'flex',
+          flexDirection: 'column',
+          background: '#f5f5f5'
+        }}
+      >
+        {/* 顶部工具栏 */}
+        <div style={{
+          height: '60px',
+          background: '#fff',
+          borderBottom: '1px solid #e8e8e8',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '0 24px',
+          boxShadow: '0 2px 8px rgba(0,0,0,0.06)'
+        }}>
+          {/* 左侧：文章导航 */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <BookOutlined style={{ fontSize: '18px', color: '#1890ff' }} />
+            <div style={{ display: 'flex', gap: '8px' }}>
+              {articles.map((article, index) => (
+                <Button
+                  key={article.id}
+                  type={activeArticleId === article.id ? 'primary' : 'default'}
+                  size="small"
+                  onClick={() => handleArticleChange(article.id)}
+                >
+                  {index + 1}
+                </Button>
+              ))}
+            </div>
+          </div>
+          
+          {/* 右侧：工具按钮 */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            {/* 计时器 */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <ClockCircleOutlined style={{ color: '#1890ff' }} />
+              <Text strong style={{ color: '#1890ff' }}>
+                {formatTime(elapsedTime)}
+              </Text>
+            </div>
+            
+            {/* 笔记按钮 */}
+            <Tooltip title="临时笔记">
+              <Button
+                icon={<EditOutlined />}
+                onClick={() => setShowNotes(true)}
+                type={notes ? 'primary' : 'default'}
+                ghost={!!notes}
+              />
+            </Tooltip>
+            
+            {/* 划线标记按钮 */}
+             <Tooltip title="划线标记">
+               <Button
+                 icon={<HighlightOutlined />}
+                 onClick={() => setIsHighlighting(!isHighlighting)}
+                 type={isHighlighting ? 'primary' : 'default'}
+               />
+             </Tooltip>
+             
+             {/* 清除标记按钮 */}
+             {highlights[activeArticleId]?.length > 0 && (
+               <Tooltip title="清除所有标记">
+                 <Button
+                   icon={<span style={{ fontSize: '14px' }}>🗑️</span>}
+                   onClick={clearHighlights}
+                   size="small"
+                 />
+               </Tooltip>
+             )}
+            
+            {/* 全屏按钮 */}
+            <Tooltip title={isFullscreen ? '退出全屏' : '进入全屏'}>
+              <Button
+                icon={isFullscreen ? <FullscreenExitOutlined /> : <FullscreenOutlined />}
+                onClick={toggleFullscreen}
+              />
+            </Tooltip>
+          </div>
         </div>
-      </div>
 
-        {/* 上半部分 - 文章内容区 */}
+        {/* 主体内容区 - 左右分栏 */}
         <div style={{
           flex: 1,
-          overflow: 'auto',
-          padding: 24,
-          backgroundColor: '#fff'
+          display: 'flex',
+          overflow: 'hidden'
         }}>
-          {activeArticle && (
-            <Card
-              title="文章内容"
-              className="max-w-3xl mx-auto shadow-sm"
-              style={{ minHeight: '100%' }}
-            >
-              <div className="whitespace-pre-wrap text-gray-700 leading-relaxed text-justify">
-                {activeArticle.content.split('\n').map((paragraph, index) => {
-                  if (paragraph.includes('{{image}}') && activeArticle.image_path && activeArticle.image_path !== 'NULL') {
-                    const parts = paragraph.split('{{image}}');
-                    return (
-                      <div key={index} className="mb-4">
-                        {parts[0] && <p className="indent-8">{parts[0]}</p>}
-                        {/* 图片块 */}
-                        <div className="my-6 flex justify-center">
-                          <div className="overflow-hidden rounded-2xl shadow-md border border-gray-200 max-w-3xl w-full">
+          {/* 左侧：文章内容 */}
+          <div style={{
+            width: '50%',
+            background: '#fff',
+            borderRight: '1px solid #e8e8e8',
+            overflow: 'auto',
+            padding: '24px'
+          }}>
+            {activeArticle && (
+              <div 
+                ref={articleRef}
+                onMouseUp={handleTextSelection}
+                style={{
+                  maxWidth: '100%',
+                  lineHeight: '1.8',
+                  fontSize: '16px',
+                  color: '#333'
+                }}
+              >
+                <Title level={3} style={{ marginBottom: '24px', color: '#1890ff' }}>
+                  {activeArticle.title}
+                </Title>
+                
+                <div style={{ whiteSpace: 'pre-wrap' }}>
+                  {activeArticle.content.split('\n').map((paragraph, index) => {
+                    if (paragraph.includes('{{image}}') && activeArticle.image_path && activeArticle.image_path !== 'NULL') {
+                      const parts = paragraph.split('{{image}}');
+                      return (
+                        <div key={index} style={{ marginBottom: '24px' }}>
+                          {parts[0] && <p style={{ textIndent: '2em', marginBottom: '16px' }}>{parts[0]}</p>}
+                          <div style={{ textAlign: 'center', margin: '24px 0' }}>
                             <img
                               src={supabase.storage
                                   .from('readingarticle')
                                   .getPublicUrl(activeArticle.image_path).data.publicUrl}
                               alt="文章配图"
-                              className="mt-4 max-w-full rounded-lg"
+                              style={{ 
+                                maxWidth: '100%', 
+                                borderRadius: '8px',
+                                boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
+                              }}
                             />
                           </div>
-                        </div>
-                        {parts[1] && <p className="indent-8">{parts[1]}</p>}
-                      </div>
-                    );
-                  } else {
-                    return (
-                      <p key={index} className="mb-4 indent-8">
-                        {paragraph}
-                      </p>
-                    );
-                  }
-                })}
-              </div>
-            </Card>
-          )}
-        </div>
-
-        {/* 下半部分 - 固定答题区 */}
-        <div style={{
-          background: '#fff',
-          borderTop: '1px solid #e8e8e8',
-          boxShadow: '0 -2px 8px rgba(0, 0, 0, 0.05)',
-          position: 'sticky',
-          bottom: 0,
-          zIndex: 100,
-          height: '40vh',
-          minHeight: 320
-        }}>
-          <div className="h-full flex flex-col">
-            {/* 题目导航区 */}
-            <div className="p-4 max-w-3xl mx-auto flex-1 overflow-y-auto">
-              <div
-                style={{
-                  padding: '16px 24px',
-                  maxWidth: '768px',
-                  margin: '0 auto',
-                  background: '#fff',
-                  borderRadius: '12px',
-                  boxShadow: '0 4px 12px rgba(0,0,0,0.06)',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                }}
-              >
-                <Button
-                  type="primary"
-                  ghost
-                  onClick={() => handleQuestionNavigate('prev')}
-                  disabled={currentQuestionIndex === 0}
-                >
-                  ⬅ 上一题
-                </Button>
-                <span
-                  style={{
-                    fontSize: '16px',
-                    color: '#555',
-                  }}
-                >
-                  第 <span style={{ color: '#1890ff' }}>{currentQuestionIndex + 1}</span> / {totalQuestions} 题
-                </span>
-                <Button
-                  type="primary"
-                  ghost
-                  onClick={() => handleQuestionNavigate('next')}
-                  disabled={currentQuestionIndex === totalQuestions - 1}
-                >
-                  下一题 ➡
-                </Button>
-              </div>
-              {/* 题目内容 */}
-              {currentQuestion && (
-              <Card
-                title={`问题（第${currentQuestion.paragraph_ref}段）`}
-                className="shadow-sm"
-              >
-                <div className="whitespace-pre-wrap text-gray-700 leading-relaxed text-justify">
-                  {currentQuestion.question_text.split('\n').map((paragraph, index) => {
-                    if (
-                      paragraph.includes('{{image}}') &&
-                      currentQuestion?.image_path &&
-                      currentQuestion.image_path !== 'NULL'
-                    ) {
-                      const parts = paragraph.split('{{image}}');
-                      return (
-                        <div key={index} className="mb-8">
-                          {parts[0] && <p className="indent-8 mb-4">{parts[0]}</p>}
-                          <div className="my-6 flex justify-center">
-                            <div className="overflow-hidden rounded-2xl shadow-md border border-gray-200 max-w-3xl w-full">
-                              <img
-                                src={supabase.storage
-                                  .from('readingquestion')
-                                  .getPublicUrl(currentQuestion.image_path).data.publicUrl}
-                                alt="题目配图"
-                                className="w-full object-contain"
-                                style={{ maxHeight: 400 }}
-                              />
-                            </div>
-                          </div>
-                          {parts[1] && <p className="indent-8 mt-4">{parts[1]}</p>}
+                          {parts[1] && <p style={{ textIndent: '2em', marginTop: '16px' }}>{parts[1]}</p>}
                         </div>
                       );
                     } else {
                       return (
-                        <p key={index} className="mb-4 indent-8">
+                        <p key={index} style={{ 
+                          textIndent: '2em', 
+                          marginBottom: '16px',
+                          userSelect: isHighlighting ? 'text' : 'auto',
+                          cursor: isHighlighting ? 'text' : 'default'
+                        }}>
                           {paragraph}
                         </p>
                       );
                     }
                   })}
                 </div>
-                {currentQuestion.question_type === 'fill_in_blank' ? (
-                  <Input
-                    addonBefore={`${currentQuestion.question_order}.`}
-                    placeholder="请输入答案"
-                    value={getCurrentAnswer() as string || ''}
-                    onChange={e => handleAnswer(currentQuestion.id, e.target.value)}
-                    allowClear
-                    style={{
-                      width: '100%',
-                      borderRadius: '8px',
-                      padding: '4px 8px',
-                      borderColor: '#d9d9d9',
-                      boxShadow: '0 2px 4px rgba(0, 0, 0, 0.03)',
-                      fontSize: '16px',
-                    }}
-                  />
-                ) : currentQuestion.question_type === 'multiple_choice' ? (
-                  <Checkbox.Group
-                    value={getCurrentAnswer() as string[] || []}
-                    onChange={v => handleAnswer(currentQuestion.id, v)}
-                  >
-                    <div style={{ display: 'flex', flexDirection: 'column' }}>
-                      {currentQuestion.options.map((o, i) => {
-                        const label = `${String.fromCharCode(65 + i)}. ${o}`;
-                        const value = String.fromCharCode(65 + i);
-
-                        return (
-                          <label
-                            key={value}
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              padding: '7px 0px',
-                              borderRadius: '8px',
-                              cursor: 'pointer',
-                              transition: 'all 0.2s',
-                            }}
-                          >
-                            <Checkbox
-                              value={value}
-                              style={{ marginRight: '8px' }}
-                            />
-                            <span style={{ lineHeight: 1.5 }}>{label}</span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </Checkbox.Group>
-                ) : (
-                  <Radio.Group
-                    options={currentQuestion.options.map((o, i) => ({
-                      label: `${String.fromCharCode(65 + i)}. ${o}`,
-                      value: String.fromCharCode(65 + i)
-                    }))}
-                    value={getCurrentAnswer() as string || ''}
-                    onChange={e => handleAnswer(currentQuestion.id, e.target.value)}
-                  />
+                
+                {/* 显示划线标记 */}
+                {highlights[activeArticleId]?.length > 0 && (
+                  <div style={{ marginTop: '32px', padding: '16px', background: '#f9f9f9', borderRadius: '8px' }}>
+                    <Title level={5}>标记内容：</Title>
+                    {highlights[activeArticleId].map((highlight, index) => (
+                      <Tag key={highlight.id} color="blue" style={{ margin: '4px' }}>
+                        {highlight.text}
+                      </Tag>
+                    ))}
+                  </div>
                 )}
-              </Card>
+              </div>
             )}
-            </div>
+          </div>
 
-            {/* 提交按钮区 */}
-            {isLastArticle && isLastQuestionOfArticle && (
-              <div className="p-4 border-t bg-gray-50">
-                <div className="max-w-3xl mx-auto text-center">
+          {/* 右侧：题目作答区 */}
+          <div style={{
+            width: '50%',
+            background: '#fff',
+            overflow: 'auto',
+            padding: '24px'
+          }}>
+            {currentQuestions.length > 0 && (
+              <div>
+                <div style={{ 
+                  display: 'flex', 
+                  justifyContent: 'space-between', 
+                  alignItems: 'center',
+                  marginBottom: '24px',
+                  padding: '16px',
+                  background: '#f0f8ff',
+                  borderRadius: '8px'
+                }}>
+                  <Title level={4} style={{ margin: 0 }}>
+                    {activeArticle?.title} - 题目作答
+                  </Title>
+                  <Text type="secondary">
+                    共 {currentQuestions.length} 题
+                  </Text>
+                </div>
+                
+                {/* 所有题目列表 */}
+                <Space direction="vertical" size="large" style={{ width: '100%' }}>
+                  {currentQuestions.map((question, index) => {
+                    const isAnswered = !!userAnswers[activeArticleId!]?.[question.id];
+                    
+                    return (
+                      <Card
+                        key={question.id}
+                        size="small"
+                        style={{
+                          border: isAnswered ? '2px solid #52c41a' : '1px solid #d9d9d9',
+                          borderRadius: '8px'
+                        }}
+                        title={
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <Text strong>第 {index + 1} 题</Text>
+                            {question.paragraph_ref && (
+                              <Tag color="blue">第{question.paragraph_ref}段</Tag>
+                            )}
+                            {isAnswered && (
+                              <Tag color="success">已作答</Tag>
+                            )}
+                          </div>
+                        }
+                      >
+                        {/* 题目内容 */}
+                        <div style={{ marginBottom: '16px' }}>
+                          {question.question_text.split('\n').map((paragraph, pIndex) => {
+                            if (
+                              paragraph.includes('{{image}}') &&
+                              question.image_path &&
+                              question.image_path !== 'NULL'
+                            ) {
+                              const parts = paragraph.split('{{image}}');
+                              return (
+                                <div key={pIndex} style={{ marginBottom: '16px' }}>
+                                  {parts[0] && <p>{parts[0]}</p>}
+                                  <div style={{ textAlign: 'center', margin: '16px 0' }}>
+                                    <img
+                                      src={supabase.storage
+                                        .from('readingquestion')
+                                        .getPublicUrl(question.image_path).data.publicUrl}
+                                      alt="题目配图"
+                                      style={{ 
+                                        maxWidth: '100%', 
+                                        maxHeight: '300px',
+                                        borderRadius: '4px'
+                                      }}
+                                    />
+                                  </div>
+                                  {parts[1] && <p>{parts[1]}</p>}
+                                </div>
+                              );
+                            } else {
+                              return <p key={pIndex} style={{ marginBottom: '8px' }}>{paragraph}</p>;
+                            }
+                          })}
+                        </div>
+                        
+                        {/* 答题区域 */}
+                        {question.question_type === 'fill_in_blank' ? (
+                          renderFillBlankInline(question)
+                        ) : question.question_type === 'multiple_choice' ? (
+                          <Checkbox.Group
+                            value={(userAnswers[activeArticleId!]?.[question.id] as string[]) || []}
+                            onChange={v => handleAnswer(question.id, v)}
+                            style={{ width: '100%' }}
+                          >
+                            <Space direction="vertical" style={{ width: '100%' }}>
+                              {question.options.map((option, optIndex) => {
+                                const value = String.fromCharCode(65 + optIndex);
+                                return (
+                                  <Checkbox key={value} value={value} style={{ width: '100%' }}>
+                                    {value}. {option}
+                                  </Checkbox>
+                                );
+                              })}
+                            </Space>
+                          </Checkbox.Group>
+                        ) : (
+                          <Radio.Group
+                            value={(userAnswers[activeArticleId!]?.[question.id] as string) || ''}
+                            onChange={e => handleAnswer(question.id, e.target.value)}
+                            style={{ width: '100%' }}
+                          >
+                            <Space direction="vertical" style={{ width: '100%' }}>
+                              {question.options.map((option, optIndex) => {
+                                const value = String.fromCharCode(65 + optIndex);
+                                return (
+                                  <Radio key={value} value={value} style={{ width: '100%' }}>
+                                    {value}. {option}
+                                  </Radio>
+                                );
+                              })}
+                            </Space>
+                          </Radio.Group>
+                        )}
+                      </Card>
+                    );
+                  })}
+                </Space>
+                
+                {/* 提交按钮 */}
+                <div style={{ 
+                  marginTop: '32px', 
+                  textAlign: 'center',
+                  padding: '24px',
+                  background: '#f9f9f9',
+                  borderRadius: '8px'
+                }}>
                   <Button
                     type="primary"
                     size="large"
                     onClick={handleSubmit}
-                    className="w-48 h-12 text-lg"
+                    style={{ minWidth: '200px', height: '48px', fontSize: '16px' }}
                   >
-                    提交答案
+                    提交所有答案
                   </Button>
                 </div>
               </div>
             )}
           </div>
         </div>
+        
+        {/* 笔记抽屉 */}
+        <Drawer
+          title="临时笔记"
+          placement="right"
+          onClose={() => setShowNotes(false)}
+          open={showNotes}
+          width={400}
+        >
+          <TextArea
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="在这里记录你的想法和要点..."
+            rows={20}
+            style={{ resize: 'none' }}
+          />
+        </Drawer>
       </div>
     </Spin>
   );

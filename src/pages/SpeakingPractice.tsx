@@ -82,14 +82,11 @@ function SpeakingPractice() {
                 `${msg.role === 'user' ? '用户' : 'AI助手'}: ${msg.content}`
             ).join('\n');
             
-            const apiClient = new CozeAPI({
-                token: 'pat_72SifA1D2Yt4vdveEhTdRaVuYsMp16FlMLSFyk6YePJnWJnGcpsYiIdBJZnjgEsS',
-                baseURL: 'https://api.coze.cn',
-                allowPersonalAccessTokenInBrowser: true,
-            });
+            const { createCozeClient, BOT_IDS } = require('@/config/tokens');
+            const apiClient = createCozeClient('SPEAKING_SCORING');
             
             const res = await apiClient.chat.stream({
-                bot_id: '7511377867536695307',
+                bot_id: BOT_IDS.SPEAKING_EVALUATION,
                 user_id: finalChatHistory.sessionId || 'default_user',
                 additional_messages: [
                     {
@@ -157,11 +154,8 @@ function SpeakingPractice() {
     // 获取可用音色列表
     async function getVoices() {
         try {
-            const api = new CozeAPI({
-                token: 'pat_FfwvOz3YSfmcJ3czKYcDxFKuWjf49BxTAo9rAtkl2lkAAyDHgs2ShVkmZL1K5PTb',
-                baseURL: COZE_CN_BASE_URL,
-                allowPersonalAccessTokenInBrowser: true,
-            });
+            const { createCozeClient } = require('@/config/tokens');
+            const api = createCozeClient('REALTIME_VOICE');
 
             const voices = await api.audio.voices.list();
             return voices.voice_list;
@@ -185,13 +179,11 @@ function SpeakingPractice() {
         const voices = await getVoices();
 
         // 创建客户端
+        const { createRealtimeClient } = require('@/config/tokens');
+        const clientConfig = createRealtimeClient(botId, 'REALTIME_VOICE');
         const client = new RealtimeClient({
-            accessToken: 'pat_FfwvOz3YSfmcJ3czKYcDxFKuWjf49BxTAo9rAtkl2lkAAyDHgs2ShVkmZL1K5PTb',
-            botId,
-            connectorId: '1024',
+            ...clientConfig,
             voiceId: voices.length > 0 ? voices[0].voice_id : undefined,
-            allowPersonalAccessTokenInBrowser: true,
-            debug: true,
             videoConfig: undefined,
         });
 

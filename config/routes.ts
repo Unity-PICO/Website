@@ -68,13 +68,37 @@ export default [
       },
     ]
   },
-  // {
-  //   path: '/listening',
-  //   name: '听力训练',
-  //   icon: 'SoundOutlined',
-  //   routes: [
-  //   ]
-  // },
+  {
+    path: '/listening',
+    name: '听力训练',
+    icon: 'SoundOutlined',
+    routes: [
+      {
+        name: '听力练习',
+        icon: 'SoundOutlined',
+        path: '/listening',
+        component: './ListeningList',
+      },
+      {
+        name: 'listening-practice',
+        path: '/listening/test/:testId',
+        component: './ListeningPractice',
+        hideInMenu: true,
+      },
+      {
+        path: '/listening/history',
+        name: '听力历史',
+        icon: 'HistoryOutlined',
+        component: './ListeningHistory',
+      },
+      {
+        path: '/listening/detail/:testId',
+        name: '听力详情',
+        component: './ListeningDetail',
+        hideInMenu: true,
+      },
+    ]
+  },
   {
     path: '/speaking',
     name: '口语训练',

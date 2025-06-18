@@ -1,6 +1,7 @@
+import { getCozeToken } from './config/tokens';
+
 const useTokenWithPat = () => {
-  const getToken = () =>
-    'pat_Iw7tpUVM656Gg7V7F60KMJkKtUJoT3oGv8w7FPofwrHZKX4GmDXXQIT6arPZnuqg';
+  const getToken = () => getCozeToken('GENERAL');
   return {
     getToken,
   };
