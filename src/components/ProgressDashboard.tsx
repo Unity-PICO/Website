@@ -140,7 +140,7 @@ export default () => {
     const articles = record.activity ? record.activity.split(',').filter(id => id.trim()) : [];
     return sum + articles.length;
   }, 0);
-  const totalSpeakingActivity = speakingData.reduce((sum, record) => sum + (record.activity || 0), 0);
+  const totalSpeakingActivity = speakingData.reduce((sum, record) => sum + (Number(record.activity) || 0), 0);
   
   const wordsPercent = Math.min(100, Math.round(
     (totalVocabularyActivity / (settings?.target_words || 50)) * 100
