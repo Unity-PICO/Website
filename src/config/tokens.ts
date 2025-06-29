@@ -38,9 +38,15 @@ export const COZE_TOKENS = {
   // 实时语音交互专用 Token
   REALTIME_VOICE: getEnvToken(
     'COZE_REALTIME_TOKEN',
-    'pat_FfwvOz3YSfmcJ3czKYcDxFKuWjf49BxTAo9rAtkl2lkAAyDHgs2ShVkmZL1K5PTb'
+    'pat_X5Gs3PovFP6B1CV4DbwiHRrXgXUVA6ahEy3nRGXfDwhI1uPNcliUlGP9776xFhkH'
   ),
   
+  // COZE BOT专用Token
+  COZE_BOT: getEnvToken(
+    'COZE_BOT_TOKEN',
+    'pat_2VDrPd1VNpcBR4dwrICk1qa4xjFw762EwTZGFrya2XiiD4HpawRM6V0bnWNOSY8O'
+  ),
+
   // 通用 Token（向后兼容）
   GENERAL: getEnvToken(
     'COZE_GENERAL_TOKEN',

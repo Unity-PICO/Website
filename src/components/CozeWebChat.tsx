@@ -34,7 +34,7 @@ export default function CozeWebChat() {
              */
             auth: {
               type: 'token',
-              token: require('../config/tokens').getCozeToken('PRIMARY'),
+              token: require('../config/tokens').getCozeToken('COZE_BOT'),
               onRefreshToken: async () => '',
             },
             /**
