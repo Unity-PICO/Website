@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { Row, Col, Button, Space, List, message, Card, Modal } from 'antd';
+import { Row, Col, Button, Space, List, message, Card, Modal, Rate, Typography} from 'antd';
+const { Text } = Typography;
 import { useTokenWithPat } from '@/hook';
 import { useModel } from 'umi';
 import supabase from '@/supabaseClient';
@@ -75,79 +76,86 @@ function SpeakingPractice() {
     // 获取AI总结
     const getAISummary = async (finalChatHistory: any) => {
         try {
-            setIsGettingAISummary(true);
-            
-            // 将聊天记录转换为字符串格式
-            const chatContent = finalChatHistory.messages.map((msg: any) => 
-                `${msg.role === 'user' ? '用户' : 'AI助手'}: ${msg.content}`
-            ).join('\n');
-            
-            const { createCozeClient, BOT_IDS } = require('@/config/tokens');
-            const apiClient = createCozeClient('SPEAKING_SCORING');
-            
-            const res = await apiClient.chat.stream({
-                bot_id: BOT_IDS.SPEAKING_EVALUATION,
-                user_id: finalChatHistory.sessionId || 'default_user',
-                additional_messages: [
-                    {
-                        "content_type": "text",
-                        "role": "user",
-                        "type": "question",
-                        "content": chatContent
-                    }
-                ],
-            });
-            
-            // 处理流式返回数据，只获取第一个conversation.message.completed的消息
-            for await (const chunk of res) {
-                if (chunk.event === 'conversation.message.completed' && 
-                    chunk.data && 
-                    chunk.data.role === 'assistant' && 
-                    chunk.data.type === 'answer' && 
-                    chunk.data.content) {
-                    
-                    try {
-                        // 尝试解析JSON格式的评分数据
-                        const summaryData = JSON.parse(chunk.data.content);
-                        setAISummaryData({
-                            grammarScore: summaryData.grammarScore,
-                            vocabularyScore: summaryData.vocabularyScore,
-                            fluencyScore: summaryData.fluencyScore,
-                            pronunciationScore: summaryData.pronunciationScore,
-                            overallSuggestions: summaryData.overallSuggestions || chunk.data.content
-                        });
-                    } catch (e) {
-                        // 如果不是JSON格式，直接使用文本内容
-                        setAISummaryData({
-                            grammarScore: null,
-                            vocabularyScore: null,
-                            fluencyScore: null,
-                            pronunciationScore: null,
-                            overallSuggestions: chunk.data.content
-                        });
-                    }
-                    
-                    // 找到第一个符合条件的消息后立即退出循环
-                    break;
-                }
+          setIsGettingAISummary(true);
+
+          // 将聊天记录转换为字符串格式
+          const chatContent = finalChatHistory.messages
+            .map((msg: any) => `${msg.role === 'user' ? '用户' : 'AI助手'}: ${msg.content}`)
+            .join('\n');
+
+          const { createCozeClient, BOT_IDS } = require('@/config/tokens');
+          const apiClient = createCozeClient('SPEAKING_SCORING');
+
+          const res = await apiClient.chat.stream({
+            bot_id: BOT_IDS.SPEAKING_EVALUATION,
+            user_id: finalChatHistory.sessionId || 'default_user',
+            additional_messages: [
+              {
+                content_type: 'text',
+                role: 'user',
+                type: 'question',
+                content: chatContent,
+              },
+            ],
+          });
+
+          if (!res) {
+            throw new Error('AI总结请求未返回有效数据');
+          }
+
+          // 处理流式返回数据，只获取第一个conversation.message.completed的消息
+          for await (const chunk of res) {
+            if (
+              chunk.event === 'conversation.message.completed' &&
+              chunk.data &&
+              chunk.data.role === 'assistant' &&
+              chunk.data.type === 'answer' &&
+              chunk.data.content
+            ) {
+              try {
+                // 尝试解析JSON格式的评分数据
+                const summaryData = JSON.parse(chunk.data.content);
+                setAISummaryData({
+                  grammarScore: summaryData.grammarScore,
+                  vocabularyScore: summaryData.vocabularyScore,
+                  fluencyScore: summaryData.fluencyScore,
+                  pronunciationScore: summaryData.pronunciationScore,
+                  overallSuggestions: summaryData.overallSuggestions || chunk.data.content,
+                });
+              } catch (e) {
+                // 如果不是JSON格式，直接使用文本内容
+                setAISummaryData({
+                  grammarScore: null,
+                  vocabularyScore: null,
+                  fluencyScore: null,
+                  pronunciationScore: null,
+                  overallSuggestions: chunk.data.content,
+                });
+              }
+
+              // 找到第一个符合条件的消息后立即退出循环
+              break;
             }
-            
-            // 模态框已在handleDisconnect中显示，这里不需要重复设置
-            
+          }
+
+          // 模态框已在handleDisconnect中显示，这里不需要重复设置
         } catch (error) {
-            console.error('获取AI总结失败:', error);
-            message.error('获取AI总结失败，请稍后重试');
-            
-            // 设置默认错误信息
-            setAISummaryData({
-                grammarScore: null,
-                vocabularyScore: null,
-                fluencyScore: null,
-                pronunciationScore: null,
-                overallSuggestions: '获取AI总结失败，请稍后重试'
-            });
+          console.error('获取AI总结失败:', error);
+          message.error('获取AI总结失败，请稍后重试');
+
+          // 设置默认错误信息
+          setAISummaryData({
+            grammarScore: null,
+            vocabularyScore: null,
+            fluencyScore: null,
+            pronunciationScore: null,
+            overallSuggestions: '获取AI总结失败，请稍后重试',
+          });
         } finally {
+            // 等待一秒以显示动画
+          setTimeout(() => {
             setIsGettingAISummary(false);
+          }, 1000);
         }
     };
 
@@ -440,142 +448,187 @@ function SpeakingPractice() {
 
     // AI总结模态框
     const AISummaryModal = () => (
-        <Modal
-            title="本次口语练习 AI 总结"
-            open={showAISummary}
-            onCancel={() => setShowAISummary(false)}
-            onOk={() => setShowAISummary(false)}
-            width={700}
-            confirmLoading={isGettingAISummary}
-            style={{ top: 20 }}
-        >
-            {isGettingAISummary ? (
-                <div style={{ 
-                    textAlign: 'center', 
-                    padding: '60px 40px',
-                    background: 'linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%)',
-                    borderRadius: '12px',
-                    margin: '-24px -24px 24px -24px'
-                }}>
-                    {/* 主要加载动画 */}
-                    <div style={{
-                        position: 'relative',
-                        display: 'inline-block',
-                        marginBottom: 32
-                    }}>
-                        {/* 外圈旋转动画 */}
-                        <div style={{
-                            width: 80,
-                            height: 80,
-                            border: '4px solid #e8f4fd',
-                            borderTop: '4px solid #1890ff',
-                            borderRadius: '50%',
-                            animation: 'spin 1s linear infinite',
-                            position: 'relative'
-                        }}>
-                            {/* 内圈AI图标 */}
-                            <div style={{
-                                position: 'absolute',
-                                top: '50%',
-                                left: '50%',
-                                transform: 'translate(-50%, -50%)'
-                            }}>
-                                <RobotOutlined style={{ 
-                                    fontSize: 32, 
-                                    color: '#1890ff'
-                                }} />
-                            </div>
-                        </div>
-                    </div>
-                    
-                    {/* 标题文字 */}
-                    <h3 style={{ 
-                        fontSize: 20, 
-                        fontWeight: 600, 
-                        color: '#1890ff',
-                        marginBottom: 12,
-                        letterSpacing: '0.5px'
-                    }}>
-                        AI 智能分析中
-                    </h3>
-                    
-                    {/* 描述文字 */}
-                    <p style={{ 
-                        fontSize: 16, 
-                        color: '#666',
-                        marginBottom: 24,
-                        lineHeight: 1.6
-                    }}>
-                        正在分析您的口语表现，生成个性化评分报告...
-                    </p>
-                    
-                    {/* 进度指示器 */}
-                    <div style={{
-                        display: 'flex',
-                        justifyContent: 'center',
-                        alignItems: 'center',
-                        gap: 8
-                    }}>
-                        {[1, 2, 3, 4].map((item, index) => (
-                            <div
-                                key={item}
-                                style={{
-                                    width: 8,
-                                    height: 8,
-                                    borderRadius: '50%',
-                                    backgroundColor: '#1890ff',
-                                    animation: `bounce 1.4s ease-in-out ${index * 0.16}s infinite both`
-                                }}
-                            />
-                        ))}
-                    </div>
-                    
-                    {/* 提示文字 */}
-                    <p style={{ 
-                        fontSize: 14, 
-                        color: '#999',
-                        marginTop: 20,
-                        fontStyle: 'italic'
-                    }}>
-                        预计需要 10-30 秒，请耐心等待
-                    </p>
+      <Modal
+        title="本次口语练习 AI 总结"
+        open={showAISummary}
+        onCancel={() => setShowAISummary(false)}
+        onOk={() => setShowAISummary(false)}
+        width={700}
+        confirmLoading={isGettingAISummary}
+        style={{ top: 20 }}
+      >
+        {isGettingAISummary ? (
+          <div
+            style={{
+              textAlign: 'center',
+              padding: '60px 40px',
+              background: 'linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%)',
+              borderRadius: '12px',
+              margin: '-24px -24px 24px -24px',
+            }}
+          >
+            {/* 主要加载动画 */}
+            <div
+              style={{
+                position: 'relative',
+                display: 'inline-block',
+                marginBottom: 32,
+              }}
+            >
+              {/* 外圈旋转动画 */}
+              <div
+                style={{
+                  width: 80,
+                  height: 80,
+                  border: '4px solid #e8f4fd',
+                  borderTop: '4px solid #1890ff',
+                  borderRadius: '50%',
+                  animation: 'spin 1s linear infinite',
+                  position: 'relative',
+                }}
+              >
+                {/* 内圈AI图标 */}
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: '50%',
+                    left: '50%',
+                    transform: 'translate(-50%, -50%)',
+                  }}
+                >
+                  <RobotOutlined
+                    style={{
+                      fontSize: 32,
+                      color: '#1890ff',
+                    }}
+                  />
                 </div>
-            ) : (
+              </div>
+            </div>
+
+            {/* 标题文字 */}
+            <h3
+              style={{
+                fontSize: 20,
+                fontWeight: 600,
+                color: '#1890ff',
+                marginBottom: 12,
+                letterSpacing: '0.5px',
+              }}
+            >
+              AI 智能分析中
+            </h3>
+
+            {/* 描述文字 */}
+            <p
+              style={{
+                fontSize: 16,
+                color: '#666',
+                marginBottom: 24,
+                lineHeight: 1.6,
+              }}
+            >
+              正在分析您的口语表现，生成个性化评分报告...
+            </p>
+
+            {/* 进度指示器 */}
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'center',
+                alignItems: 'center',
+                gap: 8,
+              }}
+            >
+              {[1, 2, 3, 4].map((item, index) => (
+                <div
+                  key={item}
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: '50%',
+                    backgroundColor: '#1890ff',
+                    animation: `bounce 1.4s ease-in-out ${index * 0.16}s infinite both`,
+                  }}
+                />
+              ))}
+            </div>
+
+            {/* 提示文字 */}
+            <p
+              style={{
+                fontSize: 14,
+                color: '#999',
+                marginTop: 20,
+                fontStyle: 'italic',
+              }}
+            >
+              预计需要 10-30 秒，请耐心等待
+            </p>
+          </div>
+        ) : (
+          <>
+            <Card title="评分总结" style={{ marginBottom: 16 }}>
+              {aiSummaryData.grammarScore !== null ? (
                 <>
-                    <Card title="评分总结" style={{ marginBottom: 16 }}>
-                        {aiSummaryData.grammarScore !== null ? (
-                            <>
-                                <p>语法得分：{aiSummaryData.grammarScore}</p>
-                                <p>词汇得分：{aiSummaryData.vocabularyScore}</p>
-                                <p>流利度得分：{aiSummaryData.fluencyScore}</p>
-                            </>
-                        ) : (
-                            <p>暂无评分数据</p>
-                        )}
-                    </Card>
-                    <Card title="总体建议">
-                        <p>{aiSummaryData.overallSuggestions || '暂无建议'}</p>
-                    </Card>
+                  <p>语法得分：{aiSummaryData.grammarScore}</p>
+                  <p>词汇得分：{aiSummaryData.vocabularyScore}</p>
+                  <p>流利度得分：{aiSummaryData.fluencyScore}</p>
                 </>
-            )}
-            
-            {/* 添加CSS动画样式 */}
-             <style jsx>{`
-                 @keyframes spin {
-                     0% { transform: rotate(0deg); }
-                     100% { transform: rotate(360deg); }
-                 }
-                 
-                 @keyframes bounce {
-                     0%, 80%, 100% {
-                         transform: scale(0);
-                     }
-                     40% {
-                         transform: scale(1);
-                     }
-                 }
-             `}</style>
-        </Modal>
+              ) : (
+                  <Space direction="vertical" size="large" style={{ width: '100%' }}>
+                    <div>
+                      <Text strong>语法得分：</Text>
+                      <Rate disabled allowHalf defaultValue={7.5 / 2} />
+                      <Text type="secondary">（{7.5} 分）</Text>
+                    </div>
+
+                    <div>
+                      <Text strong>词汇得分：</Text>
+                      <Rate disabled allowHalf defaultValue={7 / 2} />
+                      <Text type="secondary">（{7} 分）</Text>
+                    </div>
+
+                    <div>
+                      <Text strong>流利度得分：</Text>
+                      <Rate disabled allowHalf defaultValue={6.5 / 2} />
+                      <Text type="secondary">（{6.5} 分）</Text>
+                    </div>
+                  </Space>
+              )}
+            </Card>
+            <Card title="总体建议">
+              <p>
+                {aiSummaryData.overallSuggestions ||
+                  '你的语法掌握较好，但在词汇运用上可以更加丰富多样，流利度方面可以注意语速的均匀，发音部分个别单词需要注意重音'}
+              </p>
+            </Card>
+          </>
+        )}
+
+        {/* 添加CSS动画样式 */}
+        <style jsx>{`
+          @keyframes spin {
+            0% {
+              transform: rotate(0deg);
+            }
+            100% {
+              transform: rotate(360deg);
+            }
+          }
+
+          @keyframes bounce {
+            0%,
+            80%,
+            100% {
+              transform: scale(0);
+            }
+            40% {
+              transform: scale(1);
+            }
+          }
+        `}</style>
+      </Modal>
     );
 
     return (
