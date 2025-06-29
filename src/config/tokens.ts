@@ -14,19 +14,19 @@ export const COZE_TOKENS = {
   // 主要的 Coze API Token - 用于大部分功能
   PRIMARY: getEnvToken(
     'COZE_PRIMARY_TOKEN',
-    'pat_bBOerm9mcyCgAuH7qY7JsyccpgjXxoPFXs011bCiar56F3ON0r1zZGQB4zJJ75d9'
+    'pat_09XAsU81LNdIR3zKJzuw84R0UO2Bt1mUVP2mp38pSIbi5FGlavNDgRdakuWK3tei'
   ),
   
   // 单词导入和同义词辨析专用 Token
   WORD_PROCESSING: getEnvToken(
     'COZE_WORD_TOKEN',
-    'pat_2zpERMryul7HEZoZ7JeJ5MFNFKxo7WHI1P3nJ8XqapuKH7uVRppL7rCtEfg3StHa'
+    'pat_09XAsU81LNdIR3zKJzuw84R0UO2Bt1mUVP2mp38pSIbi5FGlavNDgRdakuWK3tei'
   ),
   
   // 口语练习评分专用 Token
   SPEAKING_SCORING: getEnvToken(
     'COZE_SPEAKING_TOKEN',
-    'pat_72SifA1D2Yt4vdveEhTdRaVuYsMp16FlMLSFyk6YePJnWJnGcpsYiIdBJZnjgEsS'
+    'pat_09XAsU81LNdIR3zKJzuw84R0UO2Bt1mUVP2mp38pSIbi5FGlavNDgRdakuWK3tei'
   ),
   
   // 写作批改功能
@@ -38,7 +38,7 @@ export const COZE_TOKENS = {
   // 实时语音交互专用 Token
   REALTIME_VOICE: getEnvToken(
     'COZE_REALTIME_TOKEN',
-    'pat_X5Gs3PovFP6B1CV4DbwiHRrXgXUVA6ahEy3nRGXfDwhI1uPNcliUlGP9776xFhkH'
+    'pat_09XAsU81LNdIR3zKJzuw84R0UO2Bt1mUVP2mp38pSIbi5FGlavNDgRdakuWK3tei'
   ),
   
   // COZE BOT专用Token
@@ -50,7 +50,7 @@ export const COZE_TOKENS = {
   // 通用 Token（向后兼容）
   GENERAL: getEnvToken(
     'COZE_GENERAL_TOKEN',
-    'pat_Iw7tpUVM656Gg7V7F60KMJkKtUJoT3oGv8w7FPofwrHZKX4GmDXXQIT6arPZnuqg'
+    'pat_09XAsU81LNdIR3zKJzuw84R0UO2Bt1mUVP2mp38pSIbi5FGlavNDgRdakuWK3tei'
   ),
 };
 

@@ -88,25 +88,26 @@ export default () => {
     }
   }, [testId]);
 
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
+  // // 切换听力部分
+  // useEffect(() => {
+  //   const audio = audioRef.current;
+  //   if (!audio) return;
 
-    const updateTime = () => setCurrentTime(audio.currentTime);
-    const updateDuration = () => setDuration(audio.duration);
-    const handleEnded = () => setIsPlaying(false);
+  //   const updateTime = () => setCurrentTime(audio.currentTime);
+  //   const updateDuration = () => setDuration(audio.duration);
+  //   const handleEnded = () => setIsPlaying(false);
 
-    audio.addEventListener('timeupdate', updateTime);
-    audio.addEventListener('loadedmetadata', updateDuration);
-    audio.addEventListener('ended', handleEnded);
-    audio.volume = volume;
+  //   audio.addEventListener('timeupdate', updateTime);
+  //   audio.addEventListener('loadedmetadata', updateDuration);
+  //   audio.addEventListener('ended', handleEnded);
+  //   audio.volume = volume;
 
-    return () => {
-      audio.removeEventListener('timeupdate', updateTime);
-      audio.removeEventListener('loadedmetadata', updateDuration);
-      audio.removeEventListener('ended', handleEnded);
-    };
-  }, [currentPart, volume]);
+  //   return () => {
+  //     audio.removeEventListener('timeupdate', updateTime);
+  //     audio.removeEventListener('loadedmetadata', updateDuration);
+  //     audio.removeEventListener('ended', handleEnded);
+  //   };
+  // }, [currentPart, volume]);
 
 
 
@@ -198,6 +199,7 @@ export default () => {
     }
   };
 
+  // 处理答案输入
   const handleAnswerChange = (questionId: number, value: string) => {
     setAnswers(prev => ({
       ...prev,
@@ -205,6 +207,7 @@ export default () => {
     }));
   };
 
+  // 跳转到下一部分
   const goToNextPart = () => {
     if (currentPart < parts.length - 1) {
       setCurrentPart(prev => prev + 1);
@@ -212,6 +215,7 @@ export default () => {
     }
   };
 
+  // 返回上一部分
   const goToPrevPart = () => {
     if (currentPart > 0) {
       setCurrentPart(prev => prev - 1);
@@ -219,6 +223,7 @@ export default () => {
     }
   };
 
+  // 计算得分
   const calculateScore = () => {
     let correctCount = 0;
     Object.values(questions).flat().forEach(question => {
@@ -231,6 +236,7 @@ export default () => {
     return correctCount;
   };
 
+  // 提交答案
   const handleSubmit = async () => {
     try {
       setSubmitting(true);
@@ -272,12 +278,14 @@ export default () => {
     }
   };
 
+  // 格式化时间为 MM:SS
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
     const secs = Math.floor(seconds % 60);
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
+  // 渲染题目
   const renderQuestion = (question: ListeningQuestion) => {
     const userAnswer = answers[question.id] || '';
     
@@ -360,6 +368,7 @@ export default () => {
     }
   };
 
+  // 加载中
   if (loading) {
     return (
       <div className="flex justify-center items-center h-screen bg-gray-50">
@@ -368,6 +377,7 @@ export default () => {
     );
   }
 
+  // 测试不存在
   if (!test || parts.length === 0) {
     return (
       <div className="flex flex-col justify-center items-center h-screen bg-gray-50">
@@ -413,12 +423,27 @@ export default () => {
           </div>
           
           <div>
+          {/*
             <audio
               ref={audioRef}
               src={supabase.storage
                 .from('listening')
                 .getPublicUrl(currentPartData?.audio_path).data.publicUrl}
               preload="metadata"
+            />
+           */}
+            <audio
+              ref={audioRef}
+              src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" // 临时音频
+              preload="metadata"  
+              onLoadedMetadata={() => {    
+                const audio = audioRef.current;
+                if (!audio) return;
+                setDuration(audio.duration);
+                audio.addEventListener('timeupdate', () => setCurrentTime(audio.currentTime));
+                audio.addEventListener('ended', () => setIsPlaying(false));
+                audio.volume = volume;
+              }}
             />
             
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
