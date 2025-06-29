@@ -103,7 +103,7 @@ const SpeakingQuestionPractice: React.FC = () => {
 
     recognition.continuous = true; // 改为连续识别
     recognition.interimResults = true; // 显示中间结果
-    recognition.lang = 'zh-CN'; // 设置为中文识别
+    recognition.lang = 'en-US'; // 设置为英文识别
     recognition.maxAlternatives = 1;
 
     let allFinalTranscript = '';
@@ -193,6 +193,7 @@ const SpeakingQuestionPractice: React.FC = () => {
       );
       
       setEvaluation(evaluation);
+      console.log('评分结果:', evaluation);
       message.success('评分完成');
     } catch (error) {
       console.error('评分失败:', error);
@@ -267,7 +268,7 @@ const SpeakingQuestionPractice: React.FC = () => {
                   <div className={styles.scoreHeader}>
                     <Title level={4}>评分结果</Title>
                     <div className={styles.totalScore}>{evaluation.total_score || evaluation.score}</div>
-                    <Rate disabled value={(evaluation.total_score || evaluation.score || 0) / 10} />
+                    <Rate disabled value={(evaluation.total_score / 2 || evaluation.score / 2 || 0) / 10} />
                   </div>
                   
                   <div className={styles.scoreDetail}>
@@ -275,29 +276,22 @@ const SpeakingQuestionPractice: React.FC = () => {
                     <div className={styles.scoreItem}>
                       <span className={styles.scoreLabel}>准确度分 (Accuracy Score)</span>
                       <div className={styles.scoreValue}>
-                        <Rate disabled value={(evaluation.accuracy_score || evaluation.accuracy || 0) / 10} />
+                        <Rate disabled value={(evaluation.accuracy_score / 20 || evaluation.accuracy / 20 || 0)} />
                         <span className={styles.scoreNumber}>{evaluation.accuracy_score || evaluation.accuracy || 0}分</span>
                       </div>
                     </div>
                     <div className={styles.scoreItem}>
                       <span className={styles.scoreLabel}>标准度分 (Standard Score)</span>
                       <div className={styles.scoreValue}>
-                        <Rate disabled value={(evaluation.standard_score || 0) / 10} />
+                        <Rate disabled value={(evaluation.standard_score / 20 || 0)} />
                         <span className={styles.scoreNumber}>{evaluation.standard_score || 0}分</span>
                       </div>
                     </div>
                     <div className={styles.scoreItem}>
                       <span className={styles.scoreLabel}>流利度分 (Fluency Score)</span>
                       <div className={styles.scoreValue}>
-                        <Rate disabled value={(evaluation.fluency_score || evaluation.fluency || 0) / 10} />
+                        <Rate disabled value={(evaluation.fluency_score / 20 || evaluation.fluency / 20 || 0)} />
                         <span className={styles.scoreNumber}>{evaluation.fluency_score || evaluation.fluency || 0}分</span>
-                      </div>
-                    </div>
-                    <div className={styles.scoreItem}>
-                      <span className={styles.scoreLabel}>完整度分 (Integrity Score)</span>
-                      <div className={styles.scoreValue}>
-                        <Rate disabled value={(evaluation.integrity_score || evaluation.completeness || 0) / 10} />
-                        <span className={styles.scoreNumber}>{evaluation.integrity_score || evaluation.completeness || 0}分</span>
                       </div>
                     </div>
                   </div>

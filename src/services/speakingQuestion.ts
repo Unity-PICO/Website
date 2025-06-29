@@ -94,13 +94,15 @@ export const uploadSpeakingRecording = async (
         let formattedText = questionText.trim();
         
         // 移除可能导致问题的特殊字符，只保留英文字母、数字和基本标点
-        formattedText = formattedText.replace(/[^a-zA-Z0-9\s.,!?;:'-]/g, '');
+        formattedText = formattedText.replace('，', ',').replace('。', '.').replace(/[^a-zA-Z0-9\s.,!?;:'-]/g, '');
+        // 讯飞要求英文评测文本以"[content]"开头,文本前加入UTF-8 BOM标记
+        formattedText = `\uFEFF[content]${formattedText}`;
         
         // 确保文本长度在限制范围内（英文建议100个字符以内）
         if (formattedText.length > 100) {
           formattedText = formattedText.substring(0, 100).trim();
         }
-        
+
         console.log('=== 调用讯飞语音评测 ===');
         console.log('原始文本:', questionText);
         console.log('格式化文本:', formattedText);
@@ -125,6 +127,7 @@ export const uploadSpeakingRecording = async (
         // 生成详细反馈
         const feedback = generateDetailedFeedback(
           parsedResult.accuracyScore,
+          parsedResult.standardScore,
           parsedResult.fluencyScore,
           parsedResult.integrityScore,
           parsedResult.totalScore
@@ -136,8 +139,9 @@ export const uploadSpeakingRecording = async (
           audio_url: audioUrl,
           score: Math.round(parsedResult.totalScore),
           feedback,
-          accuracy: Math.round(parsedResult.accuracyScore),
-          fluency: Math.round(parsedResult.fluencyScore),
+          accuracy_score: Math.round(parsedResult.accuracyScore),
+          standard_score: Math.round(parsedResult.standardScore),
+          fluency_score: Math.round(parsedResult.fluencyScore),
           completeness: Math.round(parsedResult.integrityScore),
           expansion: Math.round((parsedResult.totalScore + parsedResult.fluencyScore) / 2), // 基于总分和流畅度计算思路拓展
           created_at: getBeijingTimestamp()
@@ -165,6 +169,7 @@ export const uploadSpeakingRecording = async (
 // 生成模拟评测结果
 const generateMockEvaluation = (questionId: number, audioUrl: string): SpeakingEvaluation => {
   const accuracy = Math.floor(Math.random() * 20) + 80;
+  const standard = Math.floor(Math.random() * 20) + 80;
   const fluency = Math.floor(Math.random() * 20) + 80;
   const completeness = Math.floor(Math.random() * 20) + 80;
   const expansion = Math.floor(Math.random() * 20) + 80;
@@ -175,9 +180,9 @@ const generateMockEvaluation = (questionId: number, audioUrl: string): SpeakingE
     question_id: questionId,
     audio_url: audioUrl,
     total_score: score,
-    feedback: generateDetailedFeedback(accuracy, fluency, completeness, score),
+    feedback: generateDetailedFeedback(accuracy, standard, fluency, completeness, score),
     accuracy_score: accuracy,
-    standard_score: Math.floor(Math.random() * 20) + 80, // 标准度分
+    standard_score: standard,
     fluency_score: fluency,
     integrity_score: completeness,
     created_at: getBeijingTimestamp(),
@@ -193,48 +198,58 @@ const generateMockEvaluation = (questionId: number, audioUrl: string): SpeakingE
 // 生成详细反馈
 const generateDetailedFeedback = (
   accuracy: number,
+  standard: number,
   fluency: number,
   completeness: number,
   totalScore: number
 ): string => {
+
+  // 定义评分等级
+  const level1 = 85; // 优秀
+  const level2 = 75; // 良好
+  const level3 = 65; // 中等
+
   const getScoreLevel = (score: number) => {
-    if (score >= 9) return '优秀';
-    if (score >= 8) return '良好';
-    if (score >= 7) return '中等';
+    if (score >= level1) return '优秀';
+    if (score >= level2) return '良好';
+    if (score >= level3) return '中等';
     return '需要改进';
   };
   
   const accuracyLevel = getScoreLevel(accuracy);
+  const standardLevel = getScoreLevel(standard);
   const fluencyLevel = getScoreLevel(fluency);
   const completenessLevel = getScoreLevel(completeness);
-  
-  const accuracyFeedback = accuracy >= 8.5 
+
+  const accuracyFeedback = accuracy >= level1
     ? '发音清晰准确，语音语调自然。'
-    : accuracy >= 7.5
+    : accuracy >= level2
     ? '发音基本准确，个别音素需要注意。建议多练习元音和辅音的发音。'
     : '发音需要改进，建议跟读标准发音，注意口型和舌位。';
-    
-  const fluencyFeedback = fluency >= 8.5
+
+  const standardFeedback = standard >= level1
+    ? '语法结构正确，使用了丰富的词汇。'
+    : standard >= level2
+    ? '语法基本正确，个别用法需要注意。建议多阅读优秀范文。'
+    : '语法错误较多，建议加强语法基础知识的学习。';
+
+  const fluencyFeedback = fluency >= level1
     ? '语速适中，表达流畅自然。'
-    : fluency >= 7.5
+    : fluency >= level2
     ? '表达较为流畅，偶有停顿。建议增强语言连贯性。'
     : '表达不够流畅，建议多练习连读和语音节奏。';
-    
-  const completenessFeedback = completeness >= 8.5
+
+  const completenessFeedback = completeness >= level1
     ? '回答完整，结构清晰。'
-    : completeness >= 7.5
+    : completeness >= level2
     ? '回答基本完整，可以增加更多细节。'
     : '回答不够完整，建议围绕主题展开更多内容。';
-    
-  return `【总体评价】${getScoreLevel(totalScore)}（${totalScore}分）
 
-【准确度 - ${accuracyLevel}（${accuracy}分）】${accuracyFeedback}
-
-【流畅度 - ${fluencyLevel}（${fluency}分）】${fluencyFeedback}
-
-【完整度 - ${completenessLevel}（${completeness}分）】${completenessFeedback}
-
-【改进建议】${totalScore >= 8.5 ? '继续保持，可以尝试更复杂的表达方式。' : totalScore >= 7.5 ? '整体表现良好，注意提高薄弱环节。' : '建议多练习基础发音和表达，循序渐进提高口语水平。'}`;
+  return `【总体评价】${getScoreLevel(totalScore)}（${Math.round(totalScore)}分）
+【准确度 - ${accuracyLevel}（${Math.round(accuracy)}分）】${accuracyFeedback}
+【标准度 - ${standardLevel}（${Math.round(standard)}分）】${standardFeedback}
+【流畅度 - ${fluencyLevel}（${Math.round(fluency)}分）】${fluencyFeedback}
+【改进建议】${totalScore >= level1 ? '继续保持，可以尝试更复杂的表达方式。' : totalScore >= level2 ? '整体表现良好，注意提高薄弱环节。' : '建议多练习基础发音和表达，循序渐进提高口语水平。'}`;
 };
 
 export const getSpeakingEvaluation = async (

@@ -39,6 +39,7 @@ interface XfyunEvaluationResult {
               content: string;
               total_score: number;
               accuracy_score: number;
+              standard_score: number;
               fluency_score: number;
               integrity_score: number;
               phone: Array<{
@@ -211,7 +212,7 @@ class XfyunSpeechEvaluation {
         cmd: 'ssb',
         auf: 'audio/L16;rate=16000',
         aue: 'raw',
-        text: encodeURIComponent(text),
+        text: text,
         ttp_skip: true
         // 移除 vad_eos 字段，因为API不支持
       };
@@ -406,19 +407,22 @@ class XfyunSpeechEvaluation {
         // 简单的XML解析，提取关键评分信息
         const xmlData = result.data.xml;
         
+        // 提取read_chapter部分
+        const readChapterMatch = xmlData.match(/<read_chapter\b([^>]*)?>/)[0];
+
         // 使用正则表达式提取评分信息
-        const totalScoreMatch = xmlData.match(/total_score="([^"]+)"/);
-        const accuracyScoreMatch = xmlData.match(/accuracy_score="([^"]+)"/);
-        const fluencyScoreMatch = xmlData.match(/fluency_score="([^"]+)"/);
-        const integrityScoreMatch = xmlData.match(/integrity_score="([^"]+)"/);
-        const standardScoreMatch = xmlData.match(/standard_score="([^"]+)"/);
-        
+        const totalScoreMatch = readChapterMatch.match(/total_score="([^"]+)"/);
+        const accuracyScoreMatch = readChapterMatch.match(/accuracy_score="([^"]+)"/);
+        const fluencyScoreMatch = readChapterMatch.match(/fluency_score="([^"]+)"/);
+        const integrityScoreMatch = readChapterMatch.match(/integrity_score="([^"]+)"/);
+        const standardScoreMatch = readChapterMatch.match(/standard_score="([^"]+)"/);
+
         return {
-          totalScore: totalScoreMatch ? parseFloat(totalScoreMatch[1]) : 0,
-          accuracyScore: accuracyScoreMatch ? parseFloat(accuracyScoreMatch[1]) : 0,
-          fluencyScore: fluencyScoreMatch ? parseFloat(fluencyScoreMatch[1]) : 0,
-          integrityScore: integrityScoreMatch ? parseFloat(integrityScoreMatch[1]) : 0,
-          standardScore: standardScoreMatch ? parseFloat(standardScoreMatch[1]) : 0,
+          totalScore: totalScoreMatch ? parseFloat(totalScoreMatch[1]) * 20: 0,
+          accuracyScore: accuracyScoreMatch ? parseFloat(accuracyScoreMatch[1]) * 20: 0,
+          standardScore: standardScoreMatch ? parseFloat(standardScoreMatch[1]) * 20: 0,
+          fluencyScore: fluencyScoreMatch ? parseFloat(fluencyScoreMatch[1]) * 20: 0,
+          integrityScore: integrityScoreMatch ? parseFloat(integrityScoreMatch[1]) * 20: 0,
           xmlData: xmlData, // 保留原始XML数据供进一步分析
         };
       } catch (error) {
@@ -439,6 +443,7 @@ class XfyunSpeechEvaluation {
       return {
          totalScore: sentence.total_score || 0,
          accuracyScore: sentence.accuracy_score || 0,
+         standardScore: sentence.standard_score || 0,
          fluencyScore: sentence.fluency_score || 0,
          integrityScore: sentence.integrity_score || 0,
          words: sentence.word || [],
