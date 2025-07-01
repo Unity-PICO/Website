@@ -44,7 +44,7 @@ export const COZE_TOKENS = {
   // COZE BOT专用Token
   COZE_BOT: getEnvToken(
     'COZE_BOT_TOKEN',
-    'pat_2VDrPd1VNpcBR4dwrICk1qa4xjFw762EwTZGFrya2XiiD4HpawRM6V0bnWNOSY8O'
+    'pat_lvAckiOflFHi6OZUUEDoaqLFXWXuD1KapLToh087HF4DIyDR3SEvQKNn6ll7iKa8'
   ),
 
   // 通用 Token（向后兼容）
