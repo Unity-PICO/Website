@@ -434,7 +434,7 @@ export default () => {
            */}
             <audio
               ref={audioRef}
-              src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" // 临时音频
+              src="https://sound.yywz123.com/english96ad/lesson/yasi202/sound/25003eaffdcbabcde.mp3" // 临时音频
               preload="metadata"  
               onLoadedMetadata={() => {    
                 const audio = audioRef.current;

@@ -14,43 +14,43 @@ export const COZE_TOKENS = {
   // 主要的 Coze API Token - 用于大部分功能
   PRIMARY: getEnvToken(
     'COZE_PRIMARY_TOKEN',
-    'pat_09XAsU81LNdIR3zKJzuw84R0UO2Bt1mUVP2mp38pSIbi5FGlavNDgRdakuWK3tei'
+    'pat_pCnFcVTeuvXHsfT5eOhvHeHJJoedd3tT98m2FksOexHiOYpDG93f01fnJR79vgE5'
   ),
   
   // 单词导入和同义词辨析专用 Token
   WORD_PROCESSING: getEnvToken(
     'COZE_WORD_TOKEN',
-    'pat_09XAsU81LNdIR3zKJzuw84R0UO2Bt1mUVP2mp38pSIbi5FGlavNDgRdakuWK3tei'
+    'pat_pCnFcVTeuvXHsfT5eOhvHeHJJoedd3tT98m2FksOexHiOYpDG93f01fnJR79vgE5'
   ),
   
   // 口语练习评分专用 Token
   SPEAKING_SCORING: getEnvToken(
     'COZE_SPEAKING_TOKEN',
-    'pat_09XAsU81LNdIR3zKJzuw84R0UO2Bt1mUVP2mp38pSIbi5FGlavNDgRdakuWK3tei'
+    'pat_n3IClJJMt4nNiMXwvzFg6iMTKl70h8XxEckZdc9G5zmHKbXpPayY8upLyNbP0MLH'
   ),
   
   // 写作批改功能
   WRITING: getEnvToken(
     'COZE_WRITING_TOKEN',
-    'pat_72SifA1D2Yt4vdveEhTdRaVuYsMp16FlMLSFyk6YePJnWJnGcpsYiIdBJZnjgEsS'
+    'pat_n3IClJJMt4nNiMXwvzFg6iMTKl70h8XxEckZdc9G5zmHKbXpPayY8upLyNbP0MLH'
   ),
   
   // 实时语音交互专用 Token
   REALTIME_VOICE: getEnvToken(
     'COZE_REALTIME_TOKEN',
-    'pat_09XAsU81LNdIR3zKJzuw84R0UO2Bt1mUVP2mp38pSIbi5FGlavNDgRdakuWK3tei'
+    'pat_pCnFcVTeuvXHsfT5eOhvHeHJJoedd3tT98m2FksOexHiOYpDG93f01fnJR79vgE5'
   ),
   
   // COZE BOT专用Token
   COZE_BOT: getEnvToken(
     'COZE_BOT_TOKEN',
-    'pat_lvAckiOflFHi6OZUUEDoaqLFXWXuD1KapLToh087HF4DIyDR3SEvQKNn6ll7iKa8'
+    'pat_XRGpAea3aB1jQH1jASSqn7dBFqHriIyUx56be7KpGxH5Yipq64tWB4GsG8xXeV5A'
   ),
 
   // 通用 Token（向后兼容）
   GENERAL: getEnvToken(
     'COZE_GENERAL_TOKEN',
-    'pat_09XAsU81LNdIR3zKJzuw84R0UO2Bt1mUVP2mp38pSIbi5FGlavNDgRdakuWK3tei'
+    'pat_pCnFcVTeuvXHsfT5eOhvHeHJJoedd3tT98m2FksOexHiOYpDG93f01fnJR79vgE5'
   ),
 };
 
