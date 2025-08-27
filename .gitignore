@@ -43,3 +43,45 @@ build
 .env.local
 .env
 /ssl
+/src/config/token.ts
+
+# 忽略常见敏感信息文件
+*.env.*
+*.secret
+*.key
+*.pem
+*.crt
+*.p12
+*.pfx
+*.jks
+*.db
+*.sqlite
+*.sqlite3
+*.bak
+*.swp
+*.swo
+*.tmp
+*.cache
+*.log
+
+# 忽略 IDE 配置和历史文件
+*.iml
+*.sublime-workspace
+*.sublime-project
+*.code-workspace
+
+# 忽略第三方服务配置
+firebase.json
+google-services.json
+service-account.json
+
+# 忽略 SSH、GPG 等密钥
+*.pub
+*.gpg
+*.asc
+
+# 忽略本地测试数据
+test-data/
+local-data/
+data/
+dump.sql
